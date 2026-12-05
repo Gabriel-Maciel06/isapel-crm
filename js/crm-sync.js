@@ -117,6 +117,7 @@
       else if (lead.vendedorId === 'caio') vendedorNome = 'Caio';
       else if (lead.vendedorId === 'albert') vendedorNome = 'Albert';
       else if (lead.vendedorId === 'daniel') vendedorNome = 'Daniel';
+      else if (lead.vendedorId === 'mikaela') vendedorNome = 'Mikaela';
       else vendedorNome = 'Gabriel Maciel';
     }
 
@@ -453,7 +454,7 @@
         const rows = await res.json();
         if (Array.isArray(rows)) {
           const vendedoresNuvem = rows
-            .filter(r => !['maciel', 'fernanda', 'caio', 'diretoria'].includes(String(r.id || r.login).toLowerCase()))
+            .filter(r => !['maciel', 'fernanda', 'caio', 'mikaela', 'diretoria'].includes(String(r.id || r.login).toLowerCase()))
             .map(r => ({
               id: r.id || r.login,
               login: r.login || r.id,

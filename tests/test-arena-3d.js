@@ -19,16 +19,17 @@ assert(typeof arena.obterDadosVendedores === 'function', 'arena.obterDadosVended
 assert(typeof arena.definirCriterio === 'function', 'arena.definirCriterio deve ser uma função');
 console.log('✅ 1. API pública validada com sucesso.');
 
-// 2. Verificação dos 5 personagens cadastrados
+// 2. Verificação dos 6 personagens cadastrados
 const vendedores = arena.obterDadosVendedores();
-assert.strictEqual(vendedores.length, 5, 'Devem existir 5 vendedores na equipe');
+assert.strictEqual(vendedores.length, 6, 'Devem existir 6 vendedores na equipe');
 const ids = vendedores.map(v => v.id);
 assert(ids.includes('fernanda'), 'Fernanda deve existir');
 assert(ids.includes('caio'), 'Caio deve existir');
 assert(ids.includes('maciel'), 'Maciel deve existir');
 assert(ids.includes('albert'), 'Albert deve existir');
 assert(ids.includes('daniel'), 'Daniel deve existir');
-console.log('✅ 2. Os 5 personagens (Maciel, Fernanda, Caio, Albert, Daniel) existem no estado inicial.');
+assert(ids.includes('mikaela'), 'Mikaela deve existir');
+console.log('✅ 2. Os 6 personagens (Maciel, Fernanda, Caio, Albert, Daniel, Mikaela) existem no estado inicial.');
 
 // 3. Atualização de métricas e reordenação do ranking
 arena.atualizar([
@@ -40,14 +41,14 @@ arena.atualizar([
 ]);
 
 const ranking = arena.obterRankingAtual();
-assert.deepStrictEqual(ranking, ['caio', 'fernanda', 'maciel', 'albert', 'daniel'], 'Caio deve ser 1º lugar após receber 5000 XP');
+assert.deepStrictEqual(ranking, ['caio', 'fernanda', 'maciel', 'albert', 'daniel', 'mikaela'], 'Caio deve ser 1º lugar após receber 5000 XP');
 console.log('✅ 3. Reordenação reativa do ranking testada com sucesso.');
 
 // 4. Integração com o motor do backend IsapelCRM
 const metricasBackend = backend.calcularMetricasArena();
 arena.atualizar(metricasBackend);
 const rankingBackend = arena.obterRankingAtual();
-assert(Array.isArray(rankingBackend) && rankingBackend.length === 5, 'Ranking gerado a partir do backend deve ter 5 posições');
+assert(Array.isArray(rankingBackend) && rankingBackend.length === 6, 'Ranking deve ter 6 posições (5 do backend + Mikaela)');
 console.log('✅ 4. Integração perfeita com IsapelCRM.calcularMetricasArena().');
 
 // 5. Filtros por critérios

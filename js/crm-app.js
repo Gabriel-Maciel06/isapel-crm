@@ -23,7 +23,7 @@
   // 1. ESTADO GLOBAL DA APLICAÇÃO
   // ==========================================================================
   const AppState = {
-    vendedorAtivo: 'todos', // 'todos' | 'maciel' | 'fernanda' | 'caio' | 'albert' | 'daniel'
+    vendedorAtivo: 'todos', // 'todos' | 'maciel' | 'fernanda' | 'caio' | 'albert' | 'daniel' | 'mikaela'
     abaAtiva: 'tab-funil',
     buscaTermo: '',
     tipoClienteFiltro: 'todos', // 'todos' | 'distribuidor' | 'licitacao' | 'consumidor_final' | 'outro'
@@ -696,8 +696,8 @@
     card.setAttribute('data-stage', lead.estagio);
 
     // Vendedor Info
-    const nomesMap = { maciel: 'Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel' };
-    const iniciaisMap = { maciel: 'GM', fernanda: 'FE', caio: 'CA', albert: 'AL', daniel: 'DA' };
+    const nomesMap = { maciel: 'Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel', mikaela: 'Mikaela' };
+    const iniciaisMap = { maciel: 'GM', fernanda: 'FE', caio: 'CA', albert: 'AL', daniel: 'DA', mikaela: 'MI' };
     const sellerName = nomesMap[lead.vendedorId] || (lead.vendedorId ? lead.vendedorId.toUpperCase() : 'Maciel');
     const sellerInitials = iniciaisMap[lead.vendedorId] || (lead.vendedorId ? lead.vendedorId.substring(0, 2).toUpperCase() : 'GM');
 
@@ -1072,6 +1072,7 @@
         else if (AppState.vendedorAtivo === 'caio') avatar.textContent = 'CA';
         else if (AppState.vendedorAtivo === 'albert') avatar.textContent = 'AL';
         else if (AppState.vendedorAtivo === 'daniel') avatar.textContent = 'DA';
+        else if (AppState.vendedorAtivo === 'mikaela') avatar.textContent = 'MI';
         else avatar.textContent = 'ALL';
       }
 
@@ -1166,8 +1167,8 @@
       const elVal = document.getElementById(`podium-score-${num}`);
       const elAv = document.getElementById(`podium-avatar-${num}`);
 
-      const nomesMap = { maciel: 'Gabriel Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel' };
-      const iniciaisMap = { maciel: 'GM', fernanda: 'FE', caio: 'CA', albert: 'AL', daniel: 'DA' };
+      const nomesMap = { maciel: 'Gabriel Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel', mikaela: 'Mikaela' };
+      const iniciaisMap = { maciel: 'GM', fernanda: 'FE', caio: 'CA', albert: 'AL', daniel: 'DA', mikaela: 'MI' };
       const nomeVendedor = p.vendedor?.nome || nomesMap[p.vendedorId] || p.vendedorId;
       const iniciais = iniciaisMap[p.vendedorId] || (p.vendedorId ? p.vendedorId.substring(0, 2).toUpperCase() : 'CO');
 
@@ -1190,7 +1191,7 @@
       const valEl = document.getElementById(`ranking-val-${id}`);
       const barEl = document.getElementById(`ranking-bar-${id}`);
       const nameEl = rowEl ? rowEl.querySelector('.crm-ranking-item__name') : null;
-      const nomesMap = { maciel: 'Gabriel Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel' };
+      const nomesMap = { maciel: 'Gabriel Maciel', fernanda: 'Fernanda', caio: 'Caio', albert: 'Albert', daniel: 'Daniel', mikaela: 'Mikaela' };
 
       if (nameEl) {
         const nomeBase = p.vendedor?.nome || nomesMap[id] || id;
@@ -1202,7 +1203,7 @@
           : `${p.totalCadastrados || 0} leads (${p.pontuacaoGeral || 0} XP)`;
       }
       if (barEl) {
-        const metasMap = { maciel: 60000, fernanda: 45000, caio: 35000, albert: 45000, daniel: 45000 };
+        const metasMap = { maciel: 60000, fernanda: 45000, caio: 35000, albert: 45000, daniel: 45000, mikaela: 45000 };
         const meta = metasMap[id] || 40000;
         const faturado = p.volumeTotalFaturado || 0;
         let pct = 5;
@@ -1226,7 +1227,8 @@
       fernanda: { id: 'fernanda', nome: 'Fernanda', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 },
       caio: { id: 'caio', nome: 'Caio', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 },
       albert: { id: 'albert', nome: 'Albert', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 },
-      daniel: { id: 'daniel', nome: 'Daniel', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 }
+      daniel: { id: 'daniel', nome: 'Daniel', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 },
+      mikaela: { id: 'mikaela', nome: 'Mikaela', valorTotal: 0, fardosTotal: 0, fechados: 0, negociando: 0 }
     };
 
     todos.forEach(lead => {
@@ -3350,8 +3352,16 @@
     if (perfil === 'diretoria' || (sessao && sessao.tipo === 'diretoria')) {
       if (selVendedor) {
         selVendedor.disabled = false;
-        // Popula todas as opções de vendedores disponíveis
-        if (window.IsapelAuth && typeof window.IsapelAuth.obterVendedores === 'function') {
+        // Popula apenas os consultores que têm boneco na Arena 3D
+        const bonecosArena = (window.Arena3D && typeof window.Arena3D.obterDadosVendedores === 'function')
+          ? window.Arena3D.obterDadosVendedores()
+          : null;
+        if (Array.isArray(bonecosArena) && bonecosArena.length > 0) {
+          selVendedor.innerHTML = bonecosArena.map(v => {
+            const vNome = v.nome || v.id;
+            return `<option value="${v.id}">${vNome} (${v.id})</option>`;
+          }).join('');
+        } else if (window.IsapelAuth && typeof window.IsapelAuth.obterVendedores === 'function') {
           const vends = window.IsapelAuth.obterVendedores();
           selVendedor.innerHTML = vends.map(v => {
             const vId = v.login || v.usuario || v.id;

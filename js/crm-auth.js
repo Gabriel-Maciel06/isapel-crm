@@ -94,6 +94,20 @@
       metaMensalReais: 45000,
       senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
     },
+    mikaela: {
+      id: 'mikaela',
+      usuario: 'mikaela',
+      nome: 'Mikaela',
+      perfil: 'vendedor',
+      vendedorId: 'mikaela',
+      cargo: 'Consultora Comercial B2B',
+      avatar: 'MI',
+      avatarIniciais: 'MI',
+      avatarCor: '#2F7DE1',
+      metaMensalFardos: 2000,
+      metaMensalReais: 45000,
+      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+    },
     diretoria: {
       id: 'diretoria',
       usuario: 'diretoria',
@@ -529,6 +543,20 @@
         avatar: 'DA',
         avatarIniciais: 'DA',
         avatarCor: '#059669',
+        metaMensalFardos: 2000,
+        metaMensalReais: 45000
+      },
+      {
+        id: 'mikaela',
+        login: 'mikaela',
+        usuario: 'mikaela',
+        nome: 'Mikaela',
+        perfil: 'vendedor',
+        vendedorId: 'mikaela',
+        cargo: 'Consultora Comercial B2B',
+        avatar: 'MI',
+        avatarIniciais: 'MI',
+        avatarCor: '#2F7DE1',
         metaMensalFardos: 2000,
         metaMensalReais: 45000
       }

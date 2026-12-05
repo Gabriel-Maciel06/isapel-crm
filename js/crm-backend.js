@@ -917,6 +917,17 @@
       especialidade: 'Prospecção e Atendimento Regional',
       email: 'daniel@isapel.com.br',
       metaMensalFardos: 2000
+    },
+    mikaela: {
+      id: 'mikaela',
+      nome: 'Mikaela',
+      cargo: 'Consultora Comercial B2B',
+      idade: 25,
+      perfil: 'Consultora Comercial B2B',
+      avatarColor: '#2F7DE1',
+      especialidade: 'Prospecção e Atendimento Regional',
+      email: 'mikaela@isapel.com.br',
+      metaMensalFardos: 2000
     }
   };
 

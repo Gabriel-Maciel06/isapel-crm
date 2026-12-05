@@ -65,6 +65,13 @@
       avatar: 'DA',
       cargo: 'Consultor Comercial B2B',
       cor: '#059669'
+    },
+    mikaela: {
+      id: 'mikaela',
+      nome: 'Mikaela',
+      avatar: 'MI',
+      cargo: 'Consultora Comercial B2B',
+      cor: '#2F7DE1'
     }
   };
 

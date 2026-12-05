@@ -9,6 +9,8 @@
  *   2. Caio: 19 anos, cabelos escuros enrolados volumosos, postura jovem e dinâmica
  *   3. Maciel (Gabriel Maciel): Cabelos escuros enrolados, BIGODE nítido e característico,
  *      blazer azul marinho Isapel (#003360), crachá executivo e liderança
+ *   4. Mikaela: cabelos pretos cacheados longos repartidos ao meio, polo azul marinho
+ *      Isapel com logo azul, colar dourado fino, sorriso aberto e tatuagem no braço
  * 
  * Pódio Tridimensional:
  *   - 1º Lugar (Centro): Ouro Bia Paper (#E3A52B) com Troféu 3D Flutuante
@@ -163,16 +165,36 @@
         valorTotal: 0,
         pontos: 0
       }
+    },
+    {
+      id: 'mikaela',
+      nome: 'Mikaela',
+      nomeCurto: 'Mikaela',
+      cargo: 'Comercial',
+      corPrimaria: '#16244F',
+      corAcento: '#2F7DE1',
+      avatarIcone: 'MI',
+      descricao: 'Mikaela',
+      metricas: {
+        contatos: 0,
+        novosLeads: 0,
+        emNegociacao: 0,
+        fechados: 0,
+        taxaConversao: 0,
+        valorTotal: 0,
+        pontos: 0
+      }
     }
   ];
 
-  // Posições geométricas dos 5 degraus da Arena (1º ao 5º Lugar)
+  // Posições geométricas dos 6 degraus da Arena (1º ao 6º Lugar)
   const PODIUM_SLOTS = {
-    1: { x: 0, y: 2.2, z: 0, height: 2.2, radius: 1.45, cor: CORES.biaPaperGold, label: '1º LUGAR' },
-    2: { x: -2.85, y: 1.48, z: 0.35, height: 1.48, radius: 1.28, cor: CORES.prata, label: '2º LUGAR' },
-    3: { x: 2.85, y: 0.92, z: 0.35, height: 0.92, radius: 1.28, cor: CORES.bronze, label: '3º LUGAR' },
-    4: { x: -5.35, y: 0.48, z: 0.85, height: 0.48, radius: 1.15, cor: CORES.isapelBlue, label: '4º LUGAR' },
-    5: { x: 5.35, y: 0.48, z: 0.85, height: 0.48, radius: 1.15, cor: CORES.isapelNavy, label: '5º LUGAR' }
+    1: { x: 0, y: 2.2, z: 0, height: 2.2, radius: 1.4, cor: CORES.biaPaperGold, label: '1º LUGAR' },
+    2: { x: -2.6, y: 1.48, z: 0.35, height: 1.48, radius: 1.2, cor: CORES.prata, label: '2º LUGAR' },
+    3: { x: 2.6, y: 0.92, z: 0.35, height: 0.92, radius: 1.2, cor: CORES.bronze, label: '3º LUGAR' },
+    4: { x: -4.85, y: 0.48, z: 0.85, height: 0.48, radius: 1.05, cor: CORES.isapelBlue, label: '4º LUGAR' },
+    5: { x: 4.85, y: 0.48, z: 0.85, height: 0.48, radius: 1.05, cor: CORES.isapelNavy, label: '5º LUGAR' },
+    6: { x: -6.85, y: 0.30, z: 1.55, height: 0.30, radius: 0.95, cor: CORES.isapelNavy, label: '6º LUGAR' }
   };
 
   /**
@@ -228,8 +250,8 @@
     targetPhi: 0.26,
     theta: 0,
     phi: 0.26,
-    radius: 14.5,
-    targetRadius: 14.5
+    radius: 15.5,
+    targetRadius: 15.5
   };
 
   // Raycaster para interações de clique/hover nos personagens
@@ -409,8 +431,27 @@
       barbaHex: 0x121010,
       oculos: 'executivo-prata',
       cracha: false
+    },
+    // Foto 6: Mikaela — Polo Azul Marinho Isapel (logo azul no peito), Cabelo Preto Cacheado Longo
+    // repartido ao meio caindo sobre os ombros, Pele Morena Dourada, Colar Dourado Fino, Cílios
+    // marcados, Lábios Rosados, Sorriso Aberto e Tatuagem no Antebraço
+    mikaela: {
+      id: 'mikaela',
+      uniforme: 'polo-navy-feminina',
+      peleHex: 0xb97c54,
+      cabeloEstilo: 'cacheado-longo',
+      cabeloHex: 0x120d0b,
+      barbaEstilo: 'sem-barba',
+      barbaHex: 0x161211,
+      oculos: 'nenhum',
+      cracha: false,
+      feminino: true,
+      colar: 'dourado',
+      tatuagem: true
     }
   };
+
+  const UNIFORMES_CANONICOS = ['polo-sky', 'moletom-creme', 'polo-navy', 'polo-navy-feminina', 'blusa-rosa', 'blusa-royal', 'jaqueta-preta', 'camisa-social'];
 
   function normalizarConfigAvatar(raw, fallbackId) {
     let vid = String(fallbackId || (raw && (raw.id || raw.vendedorId)) || 'custom').trim().toLowerCase();
@@ -431,7 +472,9 @@
     if (!raw || typeof raw !== 'object') return norm;
 
     // 1. Uniforme
-    if (typeof raw.uniforme === 'string') {
+    if (typeof raw.uniforme === 'string' && UNIFORMES_CANONICOS.includes(raw.uniforme.toLowerCase())) {
+      norm.uniforme = raw.uniforme.toLowerCase();
+    } else if (typeof raw.uniforme === 'string') {
       const u = raw.uniforme.toLowerCase();
       if (u.includes('moletom') || u.includes('creme') || u.includes('hoodie')) {
         norm.uniforme = 'moletom-creme';
@@ -482,7 +525,8 @@
       norm.cabeloEstilo = String(raw.cabeloEstilo);
     } else if (raw.cabelo && (raw.cabelo.estilo || raw.cabelo.tipo)) {
       const est = (raw.cabelo.estilo || raw.cabelo.tipo).toLowerCase();
-      if (est.includes('longo') || est.includes('feminino') || est.includes('franja') || est.includes('liso')) norm.cabeloEstilo = 'liso-comprido';
+      if (est.includes('cacheado-longo') || (est.includes('cache') && est.includes('longo'))) norm.cabeloEstilo = 'cacheado-longo';
+      else if (est.includes('longo') || est.includes('feminino') || est.includes('franja') || est.includes('liso')) norm.cabeloEstilo = 'liso-comprido';
       else if (est.includes('jovem')) norm.cabeloEstilo = 'cacheado-jovem';
       else if (est.includes('volumoso') || est.includes('afro')) norm.cabeloEstilo = 'cacheado-volumoso';
       else if (est.includes('curto') && est.includes('social')) norm.cabeloEstilo = 'curto-executivo';
@@ -629,7 +673,7 @@
 
       const matCabelo = new T.MeshStandardMaterial({
         color: parseColor(cfg.cabeloHex, 0x1e1612),
-        roughness: cfg.cabeloEstilo === 'liso-comprido' ? 0.55 : 0.78,
+        roughness: cfg.cabeloEstilo === 'liso-comprido' ? 0.55 : (cfg.cabeloEstilo === 'cacheado-longo' ? 0.62 : 0.78),
         metalness: 0.0
       });
       matCabelo.userData = { tipo: 'cabelo' };
@@ -658,11 +702,14 @@
         color: infoManga.cor,
         roughness: infoManga.roughness || 0.55
       });
-      const armPosX = (cfg.id === 'fernanda' || cfg.uniforme === 'blusa-rosa' || cfg.uniforme === 'blusa-royal' || cfg.id === 'caio') ? 0.39 : 0.42;
+      const armPosX = (cfg.id === 'fernanda' || cfg.feminino === true || cfg.uniforme === 'blusa-rosa' || cfg.uniforme === 'blusa-royal' || cfg.id === 'caio') ? 0.39 : 0.42;
       const armLeft = this._criarBracoArticulado(matManga, matPele, true, infoManga, T);
       armLeft.position.set(-armPosX, 1.52, 0);
       const armRight = this._criarBracoArticulado(matManga, matPele, false, infoManga, T);
       armRight.position.set(armPosX, 1.52, 0);
+      if (cfg.tatuagem === true) {
+        this._adicionarTatuagemAntebraco(armLeft, T);
+      }
       bodyGroup.add(armLeft, armRight);
 
       // 4. Pescoço anatômico
@@ -860,6 +907,61 @@
         // Logo Isapel branco no peito esquerdo (exatamente como na foto 3)
         this._adicionarLogoIsapelPeito(torsoGroup, 0.14, 1.38, 0.335, 0xffffff, T);
 
+      } else if (tipo === 'polo-navy-feminina') {
+        // ====================================================================
+        // FOTO 6: MIKAELA — Polo Azul Marinho Isapel (#16244F) com gola polo
+        // dobrada, peitilho aberto com 2 botões, logo Isapel azul no peito
+        // e colar dourado fino aparecendo no decote
+        // ====================================================================
+        const corNavy = 0x16244f;
+        const corNavyGola = 0x111c3f;
+        infoManga = { cor: corNavy, mangaLonga: false, semManga: false, roughness: 0.5 };
+
+        const matNavy = new T.MeshStandardMaterial({ color: corNavy, roughness: 0.5 });
+        const matGola = new T.MeshStandardMaterial({ color: corNavyGola, roughness: 0.48 });
+        const matBotao = new T.MeshStandardMaterial({ color: 0x0b1330, roughness: 0.4 });
+
+        const torsoMesh = new T.Mesh(new T.CylinderGeometry(0.33, 0.305, 0.72, 18), matNavy);
+        torsoMesh.position.y = 1.235;
+        torsoGroup.add(torsoMesh);
+
+        // Decote em V do peitilho aberto mostrando a pele e o colar
+        const decote = new T.Mesh(new T.CylinderGeometry(0.0, 0.075, 0.16, 3), matPele);
+        decote.rotation.z = Math.PI;
+        decote.rotation.y = Math.PI / 6;
+        decote.position.set(0, 1.53, 0.30);
+        torsoGroup.add(decote);
+
+        // Colarinho polo dobrado (aberto na frente)
+        const gola = new T.Mesh(new T.TorusGeometry(0.205, 0.04, 10, 20, Math.PI * 1.6), matGola);
+        gola.rotation.x = Math.PI / 2;
+        gola.rotation.z = Math.PI * 0.70;
+        gola.position.set(0, 1.60, 0);
+        torsoGroup.add(gola);
+
+        // Pontas do colarinho caindo sobre o peito
+        [-1, 1].forEach(dir => {
+          const ponta = new T.Mesh(new T.BoxGeometry(0.09, 0.07, 0.02), matGola);
+          ponta.position.set(dir * 0.085, 1.56, 0.29);
+          ponta.rotation.z = dir * 0.55;
+          ponta.rotation.x = -0.25;
+          torsoGroup.add(ponta);
+        });
+
+        // Peitilho com 2 botões marinho escuros
+        const peitilho = new T.Mesh(new T.BoxGeometry(0.06, 0.12, 0.02), matGola);
+        peitilho.position.set(0, 1.40, 0.315);
+        torsoGroup.add(peitilho);
+        [1.43, 1.37].forEach(posY => {
+          const b = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.01, 10), matBotao);
+          b.rotation.x = Math.PI / 2;
+          b.position.set(0, posY, 0.327);
+          torsoGroup.add(b);
+        });
+
+        // Logo Isapel com letras azuis no peito esquerdo (como na foto)
+        this._adicionarLogoIsapelPeito(torsoGroup, 0.15, 1.36, 0.318, 0x2f7de1, T);
+
       } else if (tipo === 'blusa-rosa' || tipo === 'blusa-royal') {
         // ====================================================================
         // PRINT 4: FERNANDA — Camisa / Blusa Rosa (#EC4899) + Colar Prateado
@@ -995,6 +1097,16 @@
         this._adicionarCrachaIsapel(torsoGroup, matOuro, T);
       }
 
+      // Colar dourado fino no pescoço (foto 6: Mikaela)
+      if (cfg.colar === 'dourado') {
+        const matColar = new T.MeshStandardMaterial({ color: 0xd9a944, metalness: 0.9, roughness: 0.22 });
+        const corrente = new T.Mesh(new T.TorusGeometry(0.15, 0.006, 6, 32, Math.PI), matColar);
+        corrente.rotation.x = Math.PI / 2 + 0.55;
+        corrente.rotation.z = Math.PI;
+        corrente.position.set(0, 1.635, 0.055);
+        torsoGroup.add(corrente);
+      }
+
       bodyGroup.add(torsoGroup);
       return infoManga;
     },
@@ -1017,6 +1129,25 @@
 
       crachaGroup.add(fita, card, cardHeader, clip);
       parent.add(crachaGroup);
+    },
+
+    _adicionarTatuagemAntebraco: function (shoulderPivot, T) {
+      // Traços finos escuros no antebraço (tatuagem visível na foto 6)
+      const matTinta = new T.MeshStandardMaterial({ color: 0x2a2523, roughness: 0.7, transparent: true, opacity: 0.85 });
+      const tracos = [
+        { y: -0.44, rz: 0.35, h: 0.10 },
+        { y: -0.50, rz: -0.30, h: 0.09 },
+        { y: -0.56, rz: 0.25, h: 0.08 }
+      ];
+      tracos.forEach(t => {
+        const traco = new T.Mesh(new T.BoxGeometry(0.012, t.h, 0.008), matTinta);
+        traco.position.set(-0.035, t.y, 0.083);
+        traco.rotation.z = t.rz;
+        shoulderPivot.add(traco);
+      });
+      const flor = new T.Mesh(new T.TorusGeometry(0.022, 0.005, 6, 14), matTinta);
+      flor.position.set(-0.02, -0.47, 0.087);
+      shoulderPivot.add(flor);
     },
 
     _criarBracoArticulado: function (matManga, matPele, isLeft, infoManga, T) {
@@ -1049,13 +1180,15 @@
     },
 
     _adicionarRosto: function (headGroup, cfg, matPele, matCabelo, T) {
-      const isFernanda = cfg.id === 'fernanda' || cfg.cabeloEstilo === 'liso-comprido';
+      const isMikaela = cfg.id === 'mikaela' || cfg.cabeloEstilo === 'cacheado-longo';
+      const isFernanda = cfg.id === 'fernanda' || cfg.cabeloEstilo === 'liso-comprido' || (cfg.feminino === true && !isMikaela);
+      const isFeminina = isFernanda || isMikaela || cfg.feminino === true;
       const isCaio = cfg.id === 'caio' || cfg.cabeloEstilo === 'cacheado-jovem';
       const isAlbert = cfg.id === 'albert' || cfg.barbaEstilo === 'barba-cheia';
 
       // 1. Formato anatômico da cabeça (mais delicado para Fernanda, mais esguio para Caio)
       const faceGeo = new T.SphereGeometry(0.355, 24, 24);
-      if (isFernanda) {
+      if (isFeminina) {
         faceGeo.scale(0.95, 1.06, 0.95);
       } else if (isCaio) {
         faceGeo.scale(0.94, 1.07, 0.96);
@@ -1068,7 +1201,7 @@
       // 2. Orelhas 3D esculpidas nas laterais
       const orelhaGeo = new T.SphereGeometry(0.068, 12, 12);
       orelhaGeo.scale(0.45, 1.15, 0.75);
-      const posXOr = isFernanda || isCaio ? 0.335 : 0.355;
+      const posXOr = isFeminina || isCaio ? 0.335 : 0.355;
       const orelhaEsq = new T.Mesh(orelhaGeo, matPele);
       orelhaEsq.position.set(-posXOr, 0.0, -0.02);
       const orelhaDir = orelhaEsq.clone();
@@ -1109,8 +1242,8 @@
 
         headGroup.add(escr, iris, pupila, brilho);
 
-        // Cílios delineados para Fernanda
-        if (isFernanda) {
+        // Cílios delineados (Fernanda e Mikaela)
+        if (isFeminina) {
           const cilios = new T.Mesh(
             new T.BoxGeometry(0.115, 0.014, 0.02),
             new T.MeshBasicMaterial({ color: 0x1e1612 })
@@ -1122,21 +1255,49 @@
       });
 
       // 5. Sobrancelhas expressivas (mais escuras para loiros como na foto 4 da Fernanda)
-      const corSobrancelha = isFernanda ? 0x5c4328 : parseColor(cfg.cabeloHex, 0x1a1514);
+      const corSobrancelha = isMikaela ? 0x1f1512 : (isFernanda ? 0x5c4328 : parseColor(cfg.cabeloHex, 0x1a1514));
       const matSobrancelha = new T.MeshStandardMaterial({ color: corSobrancelha, roughness: 0.6 });
-      const espessuraSobr = (cfg.id === 'maciel' || cfg.id === 'daniel') ? 0.032 : 0.024;
+      const espessuraSobr = (cfg.id === 'maciel' || cfg.id === 'daniel') ? 0.032 : (isMikaela ? 0.028 : 0.024);
       const sobrancGeo = new T.BoxGeometry(0.118, espessuraSobr, 0.032);
 
       const sobrancEsq = new T.Mesh(sobrancGeo, matSobrancelha);
       sobrancEsq.position.set(-0.125, 0.138, 0.335);
-      sobrancEsq.rotation.z = isFernanda ? 0.10 : 0.05;
+      sobrancEsq.rotation.z = isFeminina ? 0.10 : 0.05;
       const sobrancDir = sobrancEsq.clone();
       sobrancDir.position.x = 0.125;
-      sobrancDir.rotation.z = isFernanda ? -0.10 : -0.05;
+      sobrancDir.rotation.z = isFeminina ? -0.10 : -0.05;
       headGroup.add(sobrancEsq, sobrancDir);
 
       // 6. Boca / Sorriso personalizado conforme cada foto
-      if (isFernanda) {
+      if (isMikaela) {
+        // Mikaela (Foto 6): Sorriso largo com dentes brancos, lábios rosados e blush pêssego
+        const matLabio = new T.MeshStandardMaterial({ color: 0xc9737a, roughness: 0.35 });
+        const matDentes = new T.MeshBasicMaterial({ color: 0xffffff });
+        const labioSup = new T.Mesh(new T.BoxGeometry(0.15, 0.02, 0.026), matLabio);
+        labioSup.position.set(0, -0.104, 0.338);
+        const dentes = new T.Mesh(new T.BoxGeometry(0.13, 0.03, 0.026), matDentes);
+        dentes.position.set(0, -0.122, 0.340);
+        const labioInf = new T.Mesh(new T.BoxGeometry(0.12, 0.022, 0.028), matLabio);
+        labioInf.position.set(0, -0.145, 0.336);
+        // Cantos do sorriso levemente erguidos
+        [-1, 1].forEach(dir => {
+          const canto = new T.Mesh(new T.BoxGeometry(0.03, 0.016, 0.024), matLabio);
+          canto.position.set(dir * 0.083, -0.112, 0.332);
+          canto.rotation.z = dir * 0.5;
+          headGroup.add(canto);
+        });
+        headGroup.add(labioSup, dentes, labioInf);
+
+        const bochechaGeo = new T.CircleGeometry(0.058, 12);
+        const bochechaMat = new T.MeshBasicMaterial({ color: 0xf0786a, transparent: true, opacity: 0.22 });
+        const bEsq = new T.Mesh(bochechaGeo, bochechaMat);
+        bEsq.position.set(-0.20, -0.035, 0.31);
+        bEsq.rotation.y = -0.35;
+        const bDir = bEsq.clone();
+        bDir.position.x = 0.20;
+        bDir.rotation.y = 0.35;
+        headGroup.add(bEsq, bDir);
+      } else if (isFernanda) {
         // Fernanda (Print 4): Lábios rosados/malva desenhados + blush suave
         const matLabio = new T.MeshStandardMaterial({ color: 0xd96b78, roughness: 0.35 });
         const labioSup = new T.Mesh(new T.BoxGeometry(0.105, 0.022, 0.028), matLabio);
@@ -1308,6 +1469,73 @@
           c.position.set(cx, cy, cz);
           cabeloGroup.add(c);
         });
+
+      } else if (est.includes('cacheado-longo')) {
+        // ====================================================================
+        // FOTO 6: MIKAELA — Cabelo Preto Cacheado Longo, repartido ao meio,
+        // com cachos definidos emoldurando o rosto e caindo sobre os ombros até o peito
+        // ====================================================================
+        const calota = new T.Mesh(new T.SphereGeometry(0.368, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.47), matCabelo);
+        calota.scale.set(0.98, 1.04, 0.98);
+        calota.position.set(0, 0.035, -0.015);
+        calota.rotation.x = -0.42; // linha do cabelo alta: testa livre como na foto
+        cabeloGroup.add(calota);
+
+        // Risca central (repartido ao meio)
+        const matRisca = new T.MeshStandardMaterial({ color: parseColor(cfg.peleHex, 0xc48a62), roughness: 0.7 });
+        const risca = new T.Mesh(new T.BoxGeometry(0.014, 0.006, 0.16), matRisca);
+        risca.position.set(0, 0.372, 0.10);
+        risca.rotation.x = 0.42;
+        cabeloGroup.add(risca);
+
+        // Gerador determinístico de cachos (mesmo boneco em toda recarga)
+        let semente = 7;
+        const rnd = () => {
+          semente = (semente * 9301 + 49297) % 233280;
+          return semente / 233280;
+        };
+        const geoCacho = new T.SphereGeometry(1, 8, 8);
+        const addCacho = (x, y, z, r) => {
+          const c = new T.Mesh(geoCacho, matCabelo);
+          c.scale.set(r, r * 1.15, r);
+          c.position.set(x, y, z);
+          cabeloGroup.add(c);
+        };
+
+        // Volume do topo: cachos só nas laterais e atrás, testa livre (repartido ao meio)
+        for (let i = 0; i < 14; i++) {
+          const ang = Math.PI * 0.05 + (i / 13) * Math.PI * 0.9; // de um lado ao outro passando por trás
+          addCacho(Math.cos(ang) * 0.29, 0.22 + rnd() * 0.04, -Math.sin(ang) * 0.24 - 0.02, 0.085 + rnd() * 0.02);
+        }
+        // Mechas que saem da risca e descem pelas têmporas
+        [-1, 1].forEach(lado => {
+          addCacho(lado * 0.20, 0.27, 0.20, 0.07);
+          addCacho(lado * 0.28, 0.20, 0.16, 0.075);
+        });
+
+        // Cortinas laterais de cachos emoldurando o rosto e caindo até o peito
+        [-1, 1].forEach(lado => {
+          for (let nivel = 0; nivel < 11; nivel++) {
+            const y = 0.14 - nivel * 0.088;
+            const abertura = 0.30 + Math.min(nivel, 6) * 0.018;
+            // Coluna frontal (sobre o ombro, na frente do corpo)
+            addCacho(lado * (abertura + rnd() * 0.03), y, 0.12 + rnd() * 0.05 - (nivel < 3 ? 0.05 : 0), 0.075 + rnd() * 0.022);
+            // Coluna externa (volume lateral)
+            addCacho(lado * (abertura + 0.09 + rnd() * 0.03), y + 0.03, 0.0 + rnd() * 0.05, 0.082 + rnd() * 0.022);
+            // Coluna traseira
+            addCacho(lado * (abertura + 0.03), y, -0.13 - rnd() * 0.04, 0.085 + rnd() * 0.02);
+          }
+          // Pontas soltas mais finas no peito
+          addCacho(lado * 0.30, -0.86, 0.16, 0.055);
+          addCacho(lado * 0.36, -0.82, 0.08, 0.05);
+        });
+
+        // Massa de cachos nas costas
+        for (let linha = 0; linha < 10; linha++) {
+          for (let col = -2; col <= 2; col++) {
+            addCacho(col * 0.12 + (rnd() - 0.5) * 0.04, 0.16 - linha * 0.095, -0.26 - rnd() * 0.05, 0.09 + rnd() * 0.02);
+          }
+        }
 
       } else if (est.includes('liso-comprido') || est.includes('longo_feminino')) {
         // ====================================================================
@@ -3275,7 +3503,7 @@
       btnResetCam.addEventListener('click', () => {
         cameraControl.targetTheta = 0;
         cameraControl.targetPhi = 0.26;
-        cameraControl.targetRadius = 14.5;
+        cameraControl.targetRadius = 15.5;
         playPopChime();
       });
     }
@@ -3730,27 +3958,29 @@
     scene.background = null; // Fundo transparente com CSS gradiente atrás
 
     camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-    camera.position.set(0, 5.2, 14.5);
+    camera.position.set(0, 5.2, 15.5);
 
     // 6. Iluminação e Cenário
     configurarIluminacao();
     criarCenario3D();
 
-    // 7. Modelagem Tridimensional dos 5 Personagens (Maciel, Fernanda, Caio, Albert e Daniel)
+    // 7. Modelagem Tridimensional dos 6 Personagens (Maciel, Fernanda, Caio, Albert, Daniel e Mikaela)
     const materiais = criarMateriaisPersonagens();
     const meshFernanda = criarModeloFernanda(materiais);
     const meshCaio = criarModeloCaio(materiais);
     const meshMaciel = criarModeloMaciel(materiais);
     const meshAlbert = AvatarBuilder.construirAvatar(obterConfigAvatarSalva('albert'), THREE);
     const meshDaniel = AvatarBuilder.construirAvatar(obterConfigAvatarSalva('daniel'), THREE);
+    const meshMikaela = AvatarBuilder.construirAvatar(obterConfigAvatarSalva('mikaela'), THREE);
 
     characterMeshes.fernanda = meshFernanda;
     characterMeshes.caio = meshCaio;
     characterMeshes.maciel = meshMaciel;
     characterMeshes.albert = meshAlbert;
     characterMeshes.daniel = meshDaniel;
+    characterMeshes.mikaela = meshMikaela;
 
-    scene.add(meshFernanda, meshCaio, meshMaciel, meshAlbert, meshDaniel);
+    scene.add(meshFernanda, meshCaio, meshMaciel, meshAlbert, meshDaniel, meshMikaela);
 
     // 8. Eventos de Janela e Interação
     window.addEventListener('resize', onWindowResize);
@@ -3879,7 +4109,7 @@
     resetarCamera: function () {
       cameraControl.targetTheta = 0;
       cameraControl.targetPhi = 0.26;
-      cameraControl.targetRadius = 14.5;
+      cameraControl.targetRadius = 15.5;
     }
   };
 });
