@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Troca de senha do CRM Isapel Papéis">
+  <meta name="theme-color" content="#003360">
+  <title>Trocar senha | CRM Isapel Papéis</title>
+
+  <!-- Google Fonts: Inter e Barlow Condensed -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/crm-theme.css">
+
+  <style>
+    /* ==========================================================================
+       ISAPEL PAPÉIS - ESTILOS DEDICADOS DA PÁGINA DE AUTENTICAÇÃO (LOGIN)
+       ========================================================================== */
+    .crm-auth-page {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #003360 0%, #001a33 60%, #001122 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      position: relative;
+      margin: 0;
+      box-sizing: border-box;
+      font-family: var(--font-sans);
+    }
+
+    .crm-auth-page::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+    }
+
+    .crm-auth-card {
+      position: relative;
+      background: #FFFFFF;
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-top: 4px solid var(--isapel-sky);
+      box-shadow: 0 20px 40px -10px rgba(0, 17, 34, 0.6);
+      width: 100%;
+      max-width: 440px;
+      padding: 2.25rem 2rem;
+      z-index: 2;
+      box-sizing: border-box;
+    }
+
+    .crm-auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .crm-auth-brand__logo-wrap {
+      background: #FFFFFF;
+      padding: 6px 14px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 1rem;
+    }
+
+    .crm-auth-brand__logo {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .crm-auth-brand__title {
+      font-family: var(--font-condensed);
+      font-size: 1.6rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--isapel-navy);
+      line-height: 1.1;
+      margin: 0;
+    }
+
+    .crm-auth-brand__subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+      margin-bottom: 0;
+    }
+
+    .crm-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .crm-form-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .crm-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .crm-auth-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 0.85rem;
+      font-size: 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #F8FAFC;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      transition: all var(--transition-fast);
+      box-sizing: border-box;
+    }
+
+    .crm-auth-input:focus {
+      background: #FFFFFF;
+      border-color: var(--isapel-sky);
+      outline: 2px solid var(--border-focus);
+      outline-offset: 1px;
+    }
+
+    .crm-auth-input--with-toggle {
+      padding-right: 2.75rem;
+    }
+
+    .crm-password-toggle {
+      position: absolute;
+      right: 0.5rem;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      transition: color var(--transition-fast);
+    }
+
+    .crm-password-toggle:hover {
+      color: var(--text-main);
+    }
+
+    .crm-password-toggle:focus {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 1px;
+    }
+
+    .crm-btn--login {
+      width: 100%;
+      height: 44px;
+      background: var(--isapel-sky-dark);
+      color: #FFFFFF;
+      font-family: var(--font-condensed);
+      font-size: 1.1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 4px 12px rgba(3, 105, 161, 0.3);
+      cursor: pointer;
+      transition: background var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .crm-btn--login:hover {
+      background: var(--isapel-sky);
+      transform: translateY(-1px);
+    }
+
+    .crm-btn--login:active {
+      transform: translateY(0);
+    }
+
+    .crm-auth-alert {
+      background: #FEE2E2;
+      border: 1px solid #FCA5A5;
+      color: #991B1B;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      box-sizing: border-box;
+    }
+
+    .crm-auth-footer {
+      margin-top: 1.5rem;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.75rem;
+      z-index: 2;
+    }
+  </style>
+
+  <!-- Scripts de Autenticação e Sincronização em Nuvem (Supabase) -->
+  <style>
+    .crm-auth-info { background: #E0F2FE; border: 1px solid #7DD3FC; color: #075985; padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm); font-size: 0.82rem; line-height: 1.45; margin-bottom: 1.25rem; }
+    .crm-auth-ok { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+    .crm-auth-voltar { display: block; text-align: center; margin-top: 1rem; font-size: 0.82rem; color: #475569; }
+  </style>
+  <script src="js/crm-auth.js?v=20261208v2"></script>
+  <script>
+    if (!window.IsapelAuth || !window.IsapelAuth.estaAutenticado()) {
+      window.location.replace('login.html');
+    }
+  </script>
+</head>
+<body class="crm-auth-page">
+
+  <main class="crm-auth-card" role="main">
+    <div class="crm-auth-brand">
+      <div class="crm-auth-brand__logo-wrap">
+        <img src="assets/logo-isapel-print.png" alt="Isapel Papéis" class="crm-auth-brand__logo" onerror="this.src='assets/logo-isapel.png'">
+      </div>
+      <h1 class="crm-auth-brand__title">Trocar senha</h1>
+      <p class="crm-auth-brand__subtitle" id="troca-usuario">CRM Isapel</p>
+    </div>
+
+    <div id="troca-aviso-primeiro" class="crm-auth-info" style="display: none;">
+      Este é seu primeiro acesso com a senha provisória. Crie uma senha só sua para continuar.
+    </div>
+
+    <div id="troca-alerta" class="crm-auth-alert" role="alert" aria-live="polite" style="display: none;">
+      <span id="troca-alerta-texto"></span>
+    </div>
+
+    <form id="form-troca" novalidate>
+      <input type="text" autocomplete="username" id="troca-login-oculto" style="display: none;" aria-hidden="true" tabindex="-1">
+      <div class="crm-form-group">
+        <label for="troca-atual" class="crm-form-label">Senha atual</label>
+        <div class="crm-input-wrap">
+          <input type="password" id="troca-atual" autocomplete="current-password" class="crm-auth-input" placeholder="Digite a senha que você usou para entrar" required aria-required="true">
+        </div>
+      </div>
+      <div class="crm-form-group">
+        <label for="troca-nova" class="crm-form-label">Nova senha</label>
+        <div class="crm-input-wrap">
+          <input type="password" id="troca-nova" autocomplete="new-password" class="crm-auth-input" placeholder="Mínimo de 8 caracteres" required aria-required="true">
+        </div>
+      </div>
+      <div class="crm-form-group">
+        <label for="troca-confirma" class="crm-form-label">Confirme a nova senha</label>
+        <div class="crm-input-wrap">
+          <input type="password" id="troca-confirma" autocomplete="new-password" class="crm-auth-input" placeholder="Digite a nova senha de novo" required aria-required="true">
+        </div>
+      </div>
+
+      <button type="submit" id="btn-trocar" class="crm-btn crm-btn--login">
+        <span>Salvar nova senha</span>
+      </button>
+    </form>
+
+    <a href="index.html" id="troca-voltar" class="crm-auth-voltar">Voltar ao CRM sem trocar</a>
+    <a href="#" id="troca-sair" class="crm-auth-voltar">Sair</a>
+  </main>
+
+  <footer class="crm-auth-footer">
+    <p>Isapel Papéis & Embalagens &bull; CRM Comercial &bull; Acesso Restrito</p>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const auth = window.IsapelAuth;
+      const sessao = auth && auth.obterSessao();
+      if (!sessao) return;
+
+      const primeiro = auth.precisaTrocarSenha();
+      document.getElementById('troca-usuario').textContent = `${sessao.nome} (${sessao.usuario})`;
+      document.getElementById('troca-login-oculto').value = sessao.usuario;
+      // No primeiro acesso não dá para voltar ao CRM sem trocar
+      document.getElementById('troca-aviso-primeiro').style.display = primeiro ? 'block' : 'none';
+      document.getElementById('troca-voltar').style.display = primeiro ? 'none' : 'block';
+      document.getElementById('troca-sair').addEventListener('click', (e) => { e.preventDefault(); auth.logout('login.html'); });
+
+      const form = document.getElementById('form-troca');
+      const alerta = document.getElementById('troca-alerta');
+      const alertaTexto = document.getElementById('troca-alerta-texto');
+      const botao = document.getElementById('btn-trocar');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        alerta.style.display = 'none';
+        alerta.classList.remove('crm-auth-ok');
+        botao.disabled = true;
+        botao.textContent = 'Salvando...';
+
+        let r;
+        try {
+          r = await auth.trocarSenha(
+            document.getElementById('troca-atual').value,
+            document.getElementById('troca-nova').value,
+            document.getElementById('troca-confirma').value
+          );
+        } catch (err) {
+          r = { ok: false, erro: 'Erro inesperado. Tente de novo.' };
+        }
+
+        if (r && r.ok) {
+          alerta.classList.add('crm-auth-ok');
+          alertaTexto.textContent = 'Senha trocada! Abrindo o CRM...';
+          alerta.style.display = 'flex';
+          setTimeout(() => window.location.replace('index.html'), 1200);
+          return;
+        }
+        alertaTexto.textContent = (r && r.erro) || 'Não foi possível trocar a senha.';
+        alerta.style.display = 'flex';
+        botao.disabled = false;
+        botao.innerHTML = '<span>Salvar nova senha</span>';
+      });
+    });
+  </script>
+</body>
+</html>

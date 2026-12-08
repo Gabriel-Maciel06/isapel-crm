@@ -49,8 +49,18 @@ global.fetch = async (url, options = {}) => {
   const corpo = options.body ? JSON.parse(options.body) : {};
   if (url.includes('/auth/v1/token?grant_type=password')) {
     const conta = CONTAS_TESTE[corpo.email];
-    if (!conta || corpo.password !== SENHA_TESTE) return resposta(400, { error_code: 'invalid_credentials' });
-    return resposta(200, { access_token: `at-${conta.id}`, refresh_token: `rt-${conta.id}`, expires_in: 3600, user: { id: conta.id } });
+    if (!conta || corpo.password !== (conta.senha || SENHA_TESTE)) return resposta(400, { error_code: 'invalid_credentials' });
+    return resposta(200, { access_token: `at-${conta.id}`, refresh_token: `rt-${conta.id}`, expires_in: 3600,
+      user: { id: conta.id, user_metadata: { ...(conta.meta || {}) } } });
+  }
+  if (url.includes('/auth/v1/user') && options.method === 'PUT') {
+    const token = String((options.headers || {}).Authorization || '').replace('Bearer ', '');
+    const conta = Object.values(CONTAS_TESTE).find(c => `at-${c.id}` === token);
+    if (!conta) return resposta(401, { error_code: 'bad_jwt' });
+    if (corpo.password === (conta.senha || SENHA_TESTE)) return resposta(422, { error_code: 'same_password' });
+    conta.senha = corpo.password;
+    conta.meta = { ...(conta.meta || {}), ...(corpo.data || {}) };
+    return resposta(200, { id: conta.id, user_metadata: conta.meta });
   }
   if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
     contadorRefresh++;
@@ -134,6 +144,41 @@ assert.strictEqual(IsapelAuth.obterSessao(), null, 'Sessão sem token do Supabas
 global.localStorage.setItem(IsapelAuth.STORAGE_KEY, sessaoAtual);
 assert.strictEqual(IsapelAuth.obterSessao().perfil, 'diretoria');
 console.log('  ✅ [PASS] Sessão antiga ou forjada sem token é descartada');
+
+// 1.1d Senha provisória: troca obrigatória no primeiro acesso e troca pelo próprio vendedor
+const sessaoDiretoria = global.localStorage.getItem(IsapelAuth.STORAGE_KEY);
+const provisorio = await IsapelAuth.login('maciel', SENHA_TESTE);
+assert.strictEqual(provisorio.sessao.precisaTrocarSenha, true, 'Conta nova (sem senha_trocada) deve exigir troca');
+assert.strictEqual(IsapelAuth.precisaTrocarSenha(), true);
+
+let troca = await IsapelAuth.trocarSenha('errada', 'NovaSenha#2026', 'NovaSenha#2026');
+assert.strictEqual(troca.erro, 'A senha atual está incorreta.', 'Precisa confirmar a senha atual');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'curta', 'curta');
+assert.strictEqual(troca.ok, false, 'Senha com menos de 8 caracteres é recusada');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'NovaSenha#2026', 'Diferente#2026');
+assert.strictEqual(troca.ok, false, 'Confirmação diferente é recusada');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'SENHA-REMOVIDA', 'SENHA-REMOVIDA');
+assert.strictEqual(troca.ok, false, 'Nome + 123 não pode virar a senha definitiva');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'Maciel2026!', 'Maciel2026!');
+assert.strictEqual(troca.ok, false, 'Nome + números não pode virar a senha definitiva');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'meuSENHA-REMOVIDA', 'meuSENHA-REMOVIDA');
+assert.strictEqual(troca.ok, false, 'Senha antiga vazada não pode ser usada');
+
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'Caderno-Azul-77', 'Caderno-Azul-77');
+assert.strictEqual(troca.ok, true, 'Troca válida deve funcionar');
+assert.strictEqual(IsapelAuth.precisaTrocarSenha(), false, 'Depois da troca não pede de novo');
+const chamadaTroca = mockFetchCalls.filter(c => c.url.includes('/auth/v1/user')).pop();
+assert.strictEqual(chamadaTroca.options.method, 'PUT');
+assert.deepStrictEqual(JSON.parse(chamadaTroca.options.body).data, { senha_trocada: true });
+
+assert.strictEqual((await IsapelAuth.login('maciel', SENHA_TESTE)).ok, false, 'Senha provisória deixa de funcionar');
+const novoAcesso = await IsapelAuth.login('maciel', 'Caderno-Azul-77');
+assert.strictEqual(novoAcesso.ok, true, 'Entra com a senha nova');
+assert.strictEqual(novoAcesso.sessao.precisaTrocarSenha, false, 'Não pede troca de novo no próximo login');
+CONTAS_TESTE['maciel@isapel.crm'].senha = undefined;
+CONTAS_TESTE['maciel@isapel.crm'].meta = undefined;
+global.localStorage.setItem(IsapelAuth.STORAGE_KEY, sessaoDiretoria);
+console.log('  ✅ [PASS] Senha provisória: troca obrigatória, confere a senha atual e bloqueia nome + números');
 
 // 1.2 RBAC: Vendedor NÃO pode cadastrar novo vendedor
 const tentativaVendedor = IsapelAuth.cadastrarVendedor({

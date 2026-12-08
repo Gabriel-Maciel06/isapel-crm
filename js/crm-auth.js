@@ -314,10 +314,10 @@
    * Chamada ao Supabase Auth (/auth/v1/...).
    * @returns {Promise<{ ok: boolean, status: number, dados: Object|null }>}
    */
-  async function chamarAuth(caminho, corpo, token) {
+  async function chamarAuth(caminho, corpo, token, metodo = 'POST') {
     try {
       const res = await fetch(`${SUPABASE_AUTH.url}/auth/v1/${caminho}`, {
-        method: 'POST',
+        method: metodo,
         headers: {
           'apikey': SUPABASE_AUTH.anonKey,
           'Content-Type': 'application/json',
@@ -363,8 +363,88 @@
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expiraEm: Date.now() + (Number(tokens.expires_in) || 3600) * 1000,
-      loginEm: new Date().toISOString()
+      loginEm: new Date().toISOString(),
+      // Conta com senha provisória (criada pela diretoria): troca obrigatória no 1º acesso
+      precisaTrocarSenha: !(tokens.user && tokens.user.user_metadata && tokens.user.user_metadata.senha_trocada === true)
     };
+  }
+
+  /**
+   * Senhas que não podem ser usadas: provisórias (nome + 123) e as antigas do CRM,
+   * que ficaram no histórico público do GitHub.
+   */
+  function senhaProibida(login, senha) {
+    const s = String(senha || '').toLowerCase();
+    const l = String(login || '').toLowerCase();
+    if (s.includes('SENHA-REMOVIDA')) return true;
+    return Boolean(l) && s.startsWith(l) && /^[0-9!]*$/.test(s.slice(l.length));
+  }
+
+  /**
+   * Troca a senha da conta logada. Confere a senha atual no Supabase antes de trocar.
+   * @returns {Promise<{ ok: boolean, erro?: string }>}
+   */
+  async function trocarSenha(senhaAtual, novaSenha, confirmacao) {
+    const sessao = obterSessao();
+    if (!sessao) return { ok: false, erro: 'Sessão expirada. Entre de novo.' };
+    const atual = String(senhaAtual || '');
+    const nova = String(novaSenha || '');
+
+    if (!atual || !nova) return { ok: false, erro: 'Preencha a senha atual e a nova senha.' };
+    if (nova.length < 8) return { ok: false, erro: 'A nova senha precisa ter pelo menos 8 caracteres.' };
+    if (nova !== String(confirmacao || '')) return { ok: false, erro: 'A confirmação não é igual à nova senha.' };
+    if (nova === atual) return { ok: false, erro: 'A nova senha precisa ser diferente da atual.' };
+    if (senhaProibida(sessao.usuario, nova)) {
+      return { ok: false, erro: 'Essa senha é fácil de adivinhar (seu nome + números). Escolha outra.' };
+    }
+
+    // 1. Confere a senha atual (protege contra alguém usando o computador destravado)
+    let conferida = null;
+    for (const dominio of SUPABASE_AUTH.dominios) {
+      conferida = await chamarAuth('token?grant_type=password', { email: `${sessao.usuario}@${dominio}`, password: atual });
+      if (conferida.ok || conferida.status === 0 || conferida.status >= 500 || conferida.status === 429) break;
+    }
+    if (!conferida || conferida.status === 0 || conferida.status >= 500) {
+      return { ok: false, erro: 'Sem conexão com o servidor. Verifique a internet e tente de novo.' };
+    }
+    if (conferida.status === 429) return { ok: false, erro: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.' };
+    if (!conferida.ok || !conferida.dados || !conferida.dados.access_token) {
+      return { ok: false, erro: 'A senha atual está incorreta.' };
+    }
+
+    // 2. Grava a nova senha no Supabase Auth e marca que a provisória já foi trocada
+    const r = await chamarAuth('user', { password: nova, data: { senha_trocada: true } }, conferida.dados.access_token, 'PUT');
+    if (!r.ok) {
+      if (r.status === 0 || r.status >= 500) return { ok: false, erro: 'Sem conexão com o servidor. Tente de novo.' };
+      const codigo = r.dados && (r.dados.error_code || r.dados.code);
+      if (codigo === 'same_password') return { ok: false, erro: 'A nova senha precisa ser diferente da atual.' };
+      if (codigo === 'weak_password') return { ok: false, erro: 'Senha fraca demais. Use letras e números.' };
+      return { ok: false, erro: 'Não foi possível trocar a senha agora. Tente de novo.' };
+    }
+
+    // 3. Atualiza a sessão com os tokens novos
+    const novaSessao = obterSessao() || sessao;
+    novaSessao.accessToken = conferida.dados.access_token;
+    novaSessao.refreshToken = conferida.dados.refresh_token || novaSessao.refreshToken;
+    novaSessao.expiraEm = Date.now() + (Number(conferida.dados.expires_in) || 3600) * 1000;
+    novaSessao.precisaTrocarSenha = false;
+    safeSetStorage(STORAGE_KEY, JSON.stringify(novaSessao));
+    return { ok: true };
+  }
+
+  function precisaTrocarSenha() {
+    const s = obterSessao();
+    return Boolean(s && s.precisaTrocarSenha);
+  }
+
+  // Quem entrou com senha provisória é levado para a troca antes de usar o CRM
+  if (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string') {
+    const pagina = window.location.pathname.split('/').pop() || 'index.html';
+    if (pagina !== 'login.html' && pagina !== 'trocar-senha.html') {
+      try {
+        if (precisaTrocarSenha()) window.location.replace('trocar-senha.html?primeiro=1');
+      } catch (e) {}
+    }
   }
 
   /**
@@ -761,6 +841,8 @@
     login,
     logout,
     obterTokenAcesso,
+    trocarSenha,
+    precisaTrocarSenha,
     protegerRota,
     redirecionarSeAutenticado,
     obterPerfil,

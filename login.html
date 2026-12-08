@@ -226,7 +226,7 @@
   </style>
 
   <!-- Scripts de Autenticação e Sincronização em Nuvem (Supabase) -->
-  <script src="js/crm-auth.js?v=20261208v1"></script>
+  <script src="js/crm-auth.js?v=20261208v2"></script>
   <script src="js/crm-sync.js?v=20261208v1"></script>
   <script>
     if (window.IsapelAuth && window.IsapelAuth.estaAutenticado()) {
@@ -374,7 +374,8 @@
           }
 
           if (resultado && resultado.ok) {
-            window.location.replace('index.html');
+            const provisoria = resultado.sessao && resultado.sessao.precisaTrocarSenha;
+            window.location.replace(provisoria ? 'trocar-senha.html?primeiro=1' : 'index.html');
           } else {
             exibirErro(resultado);
           }
