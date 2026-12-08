@@ -25,14 +25,44 @@ global.CustomEvent = class {
   }
 };
 
+// localStorage simulado (o módulo de auth lê a sessão daqui)
+const armazenamento = new Map();
+global.localStorage = {
+  getItem: (k) => (armazenamento.has(k) ? armazenamento.get(k) : null),
+  setItem: (k, v) => armazenamento.set(k, String(v)),
+  removeItem: (k) => armazenamento.delete(k)
+};
+
 const mockFetchCalls = [];
+// Simulação do Supabase Auth: contas de teste (nenhuma senha real do CRM aqui)
+const SENHA_TESTE = 'senha-de-teste';
+const CONTAS_TESTE = {
+  'maciel@isapel.crm': { id: 'u-maciel', login: 'maciel', nome: 'Gabriel Maciel', perfil: 'vendedor', vendedor_id: 'maciel' },
+  'fernanda@isapel.crm': { id: 'u-fernanda', login: 'fernanda', nome: 'Fernanda', perfil: 'vendedor', vendedor_id: 'fernanda' },
+  'diretoria@isapel.crm': { id: 'u-diretoria', login: 'diretoria', nome: 'Diretoria Comercial', perfil: 'diretoria', vendedor_id: null },
+  'semperfil@isapel.crm': { id: 'u-semperfil', login: 'semperfil', semPerfil: true }
+};
+let contadorRefresh = 0;
+const resposta = (status, corpo) => ({ ok: status >= 200 && status < 300, status, json: async () => corpo, text: async () => JSON.stringify(corpo) });
 global.fetch = async (url, options = {}) => {
   mockFetchCalls.push({ url, options });
-  return {
-    ok: true,
-    status: 200,
-    json: async () => []
-  };
+  const corpo = options.body ? JSON.parse(options.body) : {};
+  if (url.includes('/auth/v1/token?grant_type=password')) {
+    const conta = CONTAS_TESTE[corpo.email];
+    if (!conta || corpo.password !== SENHA_TESTE) return resposta(400, { error_code: 'invalid_credentials' });
+    return resposta(200, { access_token: `at-${conta.id}`, refresh_token: `rt-${conta.id}`, expires_in: 3600, user: { id: conta.id } });
+  }
+  if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
+    contadorRefresh++;
+    return resposta(200, { access_token: `at-renovado-${contadorRefresh}`, refresh_token: `rt-renovado-${contadorRefresh}`, expires_in: 3600 });
+  }
+  if (url.includes('/auth/v1/logout')) return resposta(204, null);
+  if (url.includes('/rest/v1/crm_perfis')) {
+    const userId = decodeURIComponent(url.split('user_id=eq.')[1] || '');
+    const conta = Object.values(CONTAS_TESTE).find(c => c.id === userId && !c.semPerfil);
+    return resposta(200, conta ? [{ user_id: conta.id, login: conta.login, nome: conta.nome, perfil: conta.perfil, vendedor_id: conta.vendedor_id }] : []);
+  }
+  return resposta(200, []);
 };
 
 const authPath = path.resolve(__dirname, '../js/crm-auth.js');
@@ -53,22 +83,57 @@ global.window.IsapelCRM = IsapelCRM;
 // ----------------------------------------------------------------------------
 console.log('--- 1. IsapelAuth & Dynamic Seller RBAC ---');
 
-// 1.1 Credenciais dos fundadores preservadas
-const macielLogin = IsapelAuth.login('maciel', 'SENHA-REMOVIDA');
-assert.strictEqual(macielLogin.ok, true, 'Maciel deve conseguir autenticar com senha padrão');
+(async () => {
+// 1.1 Login pelo Supabase Auth (senha conferida no servidor, nunca no código)
+const fonteAuth = fs.readFileSync(authPath, 'utf8');
+assert(!/senhasValidas:\s*\[/.test(fonteAuth), 'Nenhuma senha fixa pode ficar no crm-auth.js');
+
+const loginErrado = await IsapelAuth.login('maciel', 'senha-errada');
+assert.strictEqual(loginErrado.ok, false, 'Senha errada deve ser recusada');
+assert.strictEqual(loginErrado.erro, 'Usuário ou senha incorretos.');
+
+const loginInexistente = await IsapelAuth.login('ninguem', SENHA_TESTE);
+assert.strictEqual(loginInexistente.ok, false, 'Usuário inexistente deve ser recusado');
+
+const loginSemPerfil = await IsapelAuth.login('semperfil', SENHA_TESTE);
+assert.strictEqual(loginSemPerfil.ok, false, 'Conta sem perfil no CRM não entra');
+
+const macielLogin = await IsapelAuth.login('maciel', SENHA_TESTE);
+assert.strictEqual(macielLogin.ok, true, 'Maciel deve autenticar pelo Supabase');
 assert.strictEqual(macielLogin.sessao.perfil, 'vendedor');
+assert.strictEqual(macielLogin.sessao.vendedorId, 'maciel');
+assert.strictEqual(macielLogin.sessao.accessToken, 'at-u-maciel');
+const chamadaLogin = mockFetchCalls.find(c => c.url.includes('grant_type=password') && JSON.parse(c.options.body).email === 'maciel@isapel.crm');
+assert(chamadaLogin, 'O identificador enviado deve ser usuario@isapel.crm (escondido da tela)');
 
-const fernandaLogin = IsapelAuth.login('fernanda', 'SENHA-REMOVIDA');
-assert.strictEqual(fernandaLogin.ok, true, 'Fernanda deve conseguir autenticar com senha padrão');
+const fernandaLogin = await IsapelAuth.login('Fernanda', SENHA_TESTE);
+assert.strictEqual(fernandaLogin.ok, true, 'Login não diferencia maiúsculas no usuário');
 
-const caioLogin = IsapelAuth.login('caio', 'SENHA-REMOVIDA');
-assert.strictEqual(caioLogin.ok, true, 'Caio deve conseguir autenticar com senha padrão');
-
-const diretoriaLogin = IsapelAuth.login('diretoria', 'SENHA-REMOVIDA');
-assert.strictEqual(diretoriaLogin.ok, true, 'Diretoria deve conseguir autenticar com senha padrão');
+const diretoriaLogin = await IsapelAuth.login('diretoria', SENHA_TESTE);
+assert.strictEqual(diretoriaLogin.ok, true, 'Diretoria deve autenticar pelo Supabase');
 assert.strictEqual(diretoriaLogin.sessao.perfil, 'diretoria');
+assert.strictEqual(diretoriaLogin.sessao.vendedorId, null);
 
-console.log('  ✅ [PASS] Credenciais dos fundadores (Maciel, Fernanda, Caio, Diretoria) preservadas');
+assert.strictEqual(await IsapelAuth.obterTokenAcesso(), 'at-u-diretoria', 'Token válido é reaproveitado');
+
+console.log('  ✅ [PASS] Login via Supabase Auth: senha errada, conta sem perfil e perfis vendedor/diretoria');
+
+// 1.1b Renovação automática do token perto de expirar
+const sessaoSalva = JSON.parse(global.localStorage.getItem(IsapelAuth.STORAGE_KEY));
+sessaoSalva.expiraEm = Date.now() + 10 * 1000;
+global.localStorage.setItem(IsapelAuth.STORAGE_KEY, JSON.stringify(sessaoSalva));
+const tokenRenovado = await IsapelAuth.obterTokenAcesso();
+assert.strictEqual(tokenRenovado, 'at-renovado-1', 'Token perto de expirar deve ser renovado');
+assert.strictEqual(IsapelAuth.obterSessao().refreshToken, 'rt-renovado-1', 'Novo refresh token deve ser guardado');
+console.log('  ✅ [PASS] Token renovado automaticamente perto de expirar');
+
+// 1.1c Sessão antiga (do login com senha no código, sem token) é descartada
+const sessaoAtual = global.localStorage.getItem(IsapelAuth.STORAGE_KEY);
+global.localStorage.setItem(IsapelAuth.STORAGE_KEY, JSON.stringify({ usuario: 'diretoria', perfil: 'diretoria', vendedorId: null }));
+assert.strictEqual(IsapelAuth.obterSessao(), null, 'Sessão sem token do Supabase não vale');
+global.localStorage.setItem(IsapelAuth.STORAGE_KEY, sessaoAtual);
+assert.strictEqual(IsapelAuth.obterSessao().perfil, 'diretoria');
+console.log('  ✅ [PASS] Sessão antiga ou forjada sem token é descartada');
 
 // 1.2 RBAC: Vendedor NÃO pode cadastrar novo vendedor
 const tentativaVendedor = IsapelAuth.cadastrarVendedor({
@@ -120,17 +185,9 @@ assert.strictEqual(eventoCadastrado.detail.login, 'mariana');
 
 console.log('  ✅ [PASS] Diretoria cadastra vendedor com sucesso e evento DOM disparado');
 
-// 1.5 Novo vendedor pode autenticar imediatamente
-const loginMariana = IsapelAuth.login('mariana', 'mariana2026');
-assert.strictEqual(loginMariana.ok, true, 'Novo vendedor deve logar com sua senha inicial');
-assert.strictEqual(loginMariana.sessao.usuario, 'mariana');
-assert.strictEqual(loginMariana.sessao.vendedorId, 'mariana');
-assert.strictEqual(loginMariana.sessao.perfil, 'vendedor');
-
-// Sessão ativa preservada
-const sessaoAtiva = IsapelAuth.obterSessao();
-assert.strictEqual(sessaoAtiva.usuario, 'mariana');
-assert.strictEqual(IsapelAuth.estaAutenticado(), true);
+// 1.5 Cadastro pela diretoria não cria login: a conta é criada no painel do Supabase
+const loginMariana = await IsapelAuth.login('mariana', 'mariana2026');
+assert.strictEqual(loginMariana.ok, false, 'Sem conta no Supabase, a senha inicial do cadastro não dá acesso');
 
 // 1.6 obterVendedores retorna fundadores + dinâmicos
 const todosVendedores = IsapelAuth.obterVendedores();
@@ -138,14 +195,13 @@ assert(todosVendedores.length >= 4, 'Deve conter pelo menos 4 vendedores');
 assert(todosVendedores.some(v => v.login === 'maciel'));
 assert(todosVendedores.some(v => v.login === 'mariana' && v.avatarIniciais === 'MV'));
 
-console.log('  ✅ [PASS] Login imediato do novo vendedor e hidratação em obterVendedores()');
+console.log('  ✅ [PASS] Cadastro dinâmico aparece em obterVendedores() mas não loga sem conta no Supabase');
 
 // ----------------------------------------------------------------------------
 // 2. ISAPEL SYNC (PERSISTÊNCIA SUPABASE & FALLBACK)
 // ----------------------------------------------------------------------------
 console.log('\n--- 2. IsapelSync: Persistência de Vendedores e Avatares 3D ---');
 
-(async () => {
   // 2.1 Salvar vendedor no Supabase
   mockFetchCalls.length = 0;
   const syncSaveRes = await IsapelSync.salvarVendedor(novoVendedor);
@@ -269,4 +325,4 @@ console.log('\n--- 2. IsapelSync: Persistência de Vendedores e Avatares 3D ---'
   console.log('\n============================================================');
   console.log('🎉 TODOS OS TESTES DO MILESTONE M1 PASSARAM COM 100% DE SUCESSO!');
   console.log('============================================================\n');
-})();
+})().catch(err => { console.error(err); process.exit(1); });

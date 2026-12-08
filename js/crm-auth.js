@@ -19,6 +19,15 @@
   const STORAGE_KEY = 'isapel_auth_session';
   const VENDEDORES_STORAGE_KEY = 'isapel_crm_vendedores_custom';
 
+  // Login real pelo Supabase Auth. A equipe digita só o usuário (ex: "mikaela");
+  // o identificador no formato e-mail é montado aqui e nunca aparece na tela.
+  // As senhas NÃO ficam no código: são conferidas pelo Supabase.
+  const SUPABASE_AUTH = {
+    url: 'https://xpjhpskjetpcglkxdjag.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhwamhwc2tqZXRwY2dsa3hkamFnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3ODQyMjMsImV4cCI6MjEwMDM2MDIyM30.nxFBM69wjrEOsz5HkSr9iDLmE9TpJi-eE_Yqq3oAI3s',
+    dominios: ['isapel.crm', 'crm.isapel.com.br']
+  };
+
   // Catálogo dinâmico de vendedores cadastrados pela Diretoria
   const USUARIOS_DINAMICOS = {};
 
@@ -35,8 +44,7 @@
       avatarIniciais: 'GM',
       avatarCor: '#003360',
       metaMensalFardos: 2500,
-      metaMensalReais: 60000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 60000
     },
     fernanda: {
       id: 'fernanda',
@@ -49,8 +57,7 @@
       avatarIniciais: 'FE',
       avatarCor: '#0284C7',
       metaMensalFardos: 2000,
-      metaMensalReais: 45000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 45000
     },
     caio: {
       id: 'caio',
@@ -63,8 +70,7 @@
       avatarIniciais: 'CA',
       avatarCor: '#38BDF8',
       metaMensalFardos: 1500,
-      metaMensalReais: 35000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 35000
     },
     albert: {
       id: 'albert',
@@ -77,8 +83,7 @@
       avatarIniciais: 'AL',
       avatarCor: '#0284C7',
       metaMensalFardos: 2000,
-      metaMensalReais: 45000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 45000
     },
     daniel: {
       id: 'daniel',
@@ -91,8 +96,7 @@
       avatarIniciais: 'DA',
       avatarCor: '#059669',
       metaMensalFardos: 2000,
-      metaMensalReais: 45000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 45000
     },
     mikaela: {
       id: 'mikaela',
@@ -105,8 +109,7 @@
       avatarIniciais: 'MI',
       avatarCor: '#2F7DE1',
       metaMensalFardos: 2000,
-      metaMensalReais: 45000,
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      metaMensalReais: 45000
     },
     diretoria: {
       id: 'diretoria',
@@ -117,8 +120,7 @@
       cargo: 'Gestão Geral & Diretoria',
       avatar: 'DIR',
       avatarIniciais: 'DIR',
-      avatarCor: '#E3A52B',
-      senhasValidas: ['SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA', 'SENHA-REMOVIDA']
+      avatarCor: '#E3A52B'
     }
   };
 
@@ -207,10 +209,6 @@
 
     const nome = String(v.nome || login).trim();
     const iniciais = v.avatarIniciais || v.avatar || gerarIniciais(nome);
-    const senhas = Array.isArray(v.senhasValidas) && v.senhasValidas.length > 0
-      ? v.senhasValidas
-      : [String(v.senhaInicial || v.senha_hash || ''), 'SENHA-REMOVIDA'].filter(Boolean);
-
     USUARIOS_DINAMICOS[login] = {
       id: login,
       usuario: login,
@@ -224,7 +222,6 @@
       avatarCor: v.avatarCor || v.avatar_cor || '#0284C7',
       metaMensalReais: Number(v.metaMensalReais || v.meta_reais) || 40000,
       metaMensalFardos: Number(v.metaMensalFardos || v.meta_fardos) || 1500,
-      senhasValidas: senhas,
       ativo: v.ativo !== false,
       criadoEm: v.criadoEm || v.criado_em || new Date().toISOString(),
       criadoPor: v.criadoPor || v.criado_por || 'diretoria'
@@ -286,14 +283,10 @@
         return null;
       }
 
-      // Validação estrita de integridade contra tampering no storage
-      const config = obterUsuarioConfig(sessao.usuario);
-      if (!config) {
-        safeRemoveStorage(STORAGE_KEY);
-        return null;
-      }
-
-      if (sessao.perfil !== config.perfil || sessao.vendedorId !== config.vendedorId) {
+      // Sessão só vale com os tokens do Supabase Auth. Sessões antigas (login com
+      // senha no código) são descartadas e o usuário volta para a tela de login.
+      // Editar o storage não dá acesso a nada: o banco confere o token em cada pedido.
+      if (!sessao.accessToken || !sessao.refreshToken) {
         safeRemoveStorage(STORAGE_KEY);
         return null;
       }
@@ -318,43 +311,135 @@
   }
 
   /**
-   * Executa o login com validação de usuário e senha.
-   * @param {string} usuario - Identificador do usuário (ex: 'maciel', 'fernanda', 'caio', 'diretoria' ou vendedor dinâmico).
-   * @param {string} senha - Senha digitada.
-   * @returns {{ ok: boolean, sessao?: Object, erro?: string }}
+   * Chamada ao Supabase Auth (/auth/v1/...).
+   * @returns {Promise<{ ok: boolean, status: number, dados: Object|null }>}
    */
-  function login(usuario, senha) {
-    const userClean = String(usuario || '').trim().toLowerCase();
+  async function chamarAuth(caminho, corpo, token) {
+    try {
+      const res = await fetch(`${SUPABASE_AUTH.url}/auth/v1/${caminho}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_AUTH.anonKey,
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(corpo || {})
+      });
+      const dados = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, dados };
+    } catch (e) {
+      return { ok: false, status: 0, dados: null };
+    }
+  }
+
+  /**
+   * Lê o perfil (vendedor/diretoria) da conta logada na tabela crm_perfis.
+   */
+  async function buscarPerfil(accessToken, userId) {
+    try {
+      const res = await fetch(
+        `${SUPABASE_AUTH.url}/rest/v1/crm_perfis?select=*&user_id=eq.${encodeURIComponent(userId)}`,
+        { headers: { 'apikey': SUPABASE_AUTH.anonKey, 'Authorization': `Bearer ${accessToken}` } }
+      );
+      if (!res.ok) return null;
+      const linhas = await res.json();
+      return Array.isArray(linhas) && linhas.length > 0 ? linhas[0] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function montarSessao(tokens, perfilDb) {
+    const login = String(perfilDb.login || '').toLowerCase();
+    const meta = USUARIOS_CONFIG[login] || obterUsuarioConfig(login) || {};
+    const ehDiretoria = perfilDb.perfil === 'diretoria';
+    return {
+      usuario: login,
+      nome: perfilDb.nome || meta.nome || login,
+      perfil: ehDiretoria ? 'diretoria' : 'vendedor',
+      vendedorId: ehDiretoria ? null : (perfilDb.vendedor_id || login),
+      cargo: meta.cargo || (ehDiretoria ? 'Gestão Geral & Diretoria' : 'Consultor Comercial B2B'),
+      avatar: meta.avatar || gerarIniciais(perfilDb.nome || login),
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      expiraEm: Date.now() + (Number(tokens.expires_in) || 3600) * 1000,
+      loginEm: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Executa o login pelo Supabase Auth. A senha é conferida pelo Supabase, nunca no navegador.
+   * @param {string} usuario - Usuário (ex: 'maciel', 'mikaela', 'diretoria').
+   * @param {string} senha - Senha digitada.
+   * @returns {Promise<{ ok: boolean, sessao?: Object, erro?: string }>}
+   */
+  async function login(usuario, senha) {
+    const userClean = String(usuario || '').trim().toLowerCase().split('@')[0];
     const passClean = String(senha || '');
 
     if (!userClean || !passClean) {
       return { ok: false, erro: 'Por favor, preencha o usuário e a senha.' };
     }
 
-    const config = obterUsuarioConfig(userClean);
-    if (!config) {
+    let resposta = null;
+    for (const dominio of SUPABASE_AUTH.dominios) {
+      resposta = await chamarAuth('token?grant_type=password', { email: `${userClean}@${dominio}`, password: passClean });
+      if (resposta.ok || resposta.status === 0 || resposta.status >= 500 || resposta.status === 429) break;
+    }
+
+    if (!resposta || resposta.status === 0 || resposta.status >= 500) {
+      return { ok: false, erro: 'Sem conexão com o servidor. Verifique a internet e tente de novo.' };
+    }
+    if (resposta.status === 429) {
+      return { ok: false, erro: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.' };
+    }
+    if (!resposta.ok || !resposta.dados || !resposta.dados.access_token) {
       return { ok: false, erro: 'Usuário ou senha incorretos.' };
     }
 
-    const senhaCorreta = Array.isArray(config.senhasValidas) && config.senhasValidas.includes(passClean);
-    if (!senhaCorreta) {
-      return { ok: false, erro: 'Usuário ou senha incorretos.' };
+    const tokens = resposta.dados;
+    const perfilDb = await buscarPerfil(tokens.access_token, tokens.user && tokens.user.id);
+    if (!perfilDb) {
+      chamarAuth('logout', {}, tokens.access_token);
+      return { ok: false, erro: 'Conta sem acesso liberado no CRM. Fale com a diretoria.' };
     }
 
-    const sessao = {
-      usuario: config.usuario,
-      nome: config.nome,
-      perfil: config.perfil,
-      vendedorId: config.vendedorId,
-      cargo: config.cargo,
-      avatar: config.avatar,
-      token: `isapel_token_${config.usuario}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      loginEm: new Date().toISOString()
-    };
-
+    const sessao = montarSessao(tokens, perfilDb);
     safeSetStorage(STORAGE_KEY, JSON.stringify(sessao));
-
     return { ok: true, sessao };
+  }
+
+  let renovacaoEmAndamento = null;
+
+  /**
+   * Devolve um token de acesso válido para as chamadas ao banco, renovando-o
+   * automaticamente quando está perto de expirar (validade de 1h no Supabase).
+   * @returns {Promise<string|null>}
+   */
+  async function obterTokenAcesso() {
+    const sessao = obterSessao();
+    if (!sessao) return null;
+    if (Number(sessao.expiraEm) - Date.now() > 60 * 1000) return sessao.accessToken;
+
+    if (!renovacaoEmAndamento) {
+      renovacaoEmAndamento = (async () => {
+        const r = await chamarAuth('token?grant_type=refresh_token', { refresh_token: sessao.refreshToken });
+        if (r.ok && r.dados && r.dados.access_token) {
+          const atual = obterSessao() || sessao;
+          atual.accessToken = r.dados.access_token;
+          atual.refreshToken = r.dados.refresh_token || atual.refreshToken;
+          atual.expiraEm = Date.now() + (Number(r.dados.expires_in) || 3600) * 1000;
+          safeSetStorage(STORAGE_KEY, JSON.stringify(atual));
+          return atual.accessToken;
+        }
+        if (r.status === 400 || r.status === 401 || r.status === 403) {
+          // Sessão revogada ou expirada de vez: volta para o login
+          logout('login.html');
+        }
+        return null;
+      })().finally(() => { renovacaoEmAndamento = null; });
+    }
+    return renovacaoEmAndamento;
   }
 
   /**
@@ -606,6 +691,13 @@
    * @param {string} [destino='login.html'] - URL de redirecionamento.
    */
   function logout(destino = 'login.html') {
+    try {
+      const atual = JSON.parse(safeGetStorage(STORAGE_KEY) || 'null');
+      if (atual && atual.accessToken) {
+        // Encerra a sessão também no Supabase (sem esperar a resposta)
+        chamarAuth('logout', {}, atual.accessToken);
+      }
+    } catch (e) {}
     safeRemoveStorage(STORAGE_KEY);
     if (typeof window !== 'undefined' && window.location) {
       window.location.replace(destino);
@@ -668,6 +760,7 @@
     estaAutenticado,
     login,
     logout,
+    obterTokenAcesso,
     protegerRota,
     redirecionarSeAutenticado,
     obterPerfil,

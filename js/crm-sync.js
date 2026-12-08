@@ -28,6 +28,22 @@
     syncIntervalMs: 15000 // Polling suave a cada 15s para manter vendedores sincronizados
   };
 
+  // Cabeçalhos das chamadas ao banco: usa o token de quem está logado (Supabase Auth).
+  // Sem sessão, cai na chave pública, que depois da trava não lê nem grava leads.
+  async function cabecalhosAutorizacao() {
+    let token = null;
+    try {
+      const auth = (typeof window !== 'undefined' && window.IsapelAuth) ? window.IsapelAuth : null;
+      if (auth && typeof auth.obterTokenAcesso === 'function') {
+        token = await auth.obterTokenAcesso();
+      }
+    } catch (e) {}
+    return {
+      'apikey': SUPABASE_CONFIG.anonKey,
+      'Authorization': `Bearer ${token || SUPABASE_CONFIG.anonKey}`
+    };
+  }
+
   // Fallback de armazenamento em memória resiliente
   const memoryStore = {};
 
@@ -172,8 +188,7 @@
       const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.tableName}?${queryParams.join('&')}`;
       const res = await fetch(endpoint, {
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          ...(await cabecalhosAutorizacao())
         }
       });
 
@@ -199,15 +214,19 @@
     }
   }
 
-  // 1.1 Puxar Todos os Leads da Nuvem para Placar Global da Arena 3D (Comparação entre todos os 5 vendedores)
+  // 1.1 Dados da Arena 3D: pontuação de todos os vendedores SEM dados de cliente.
+  // Usa a função crm_dados_arena do banco, que devolve só estágio, valor e quantidade
+  // de contatos de cada lead (sem nome, telefone, cidade ou observações).
   async function carregarLeadsArenaNuvem() {
     try {
-      const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.tableName}?select=*&order=data_atualizacao.desc`;
+      const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/rpc/crm_dados_arena`;
       const res = await fetch(endpoint, {
+        method: 'POST',
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-        }
+          ...(await cabecalhosAutorizacao()),
+          'Content-Type': 'application/json'
+        },
+        body: '{}'
       });
 
       if (!res.ok) {
@@ -216,7 +235,16 @@
 
       const rows = await res.json();
       if (!Array.isArray(rows)) return null;
-      return rows.map(mapearParaApp);
+      return rows.map(r => ({
+        id: r.id,
+        vendedorId: r.vendedor_id,
+        estagio: r.estagio,
+        valorProposta: Number(r.valor_proposta) || 0,
+        historico: new Array(Math.max(0, Number(r.qtd_historico) || 0)).fill({}),
+        observacoes: r.tem_observacao ? '•' : '',
+        dataAtualizacao: r.data_atualizacao,
+        somenteArena: true
+      }));
     } catch (err) {
       return null;
     }
@@ -246,8 +274,7 @@
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          ...(await cabecalhosAutorizacao()),
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
@@ -288,8 +315,7 @@
       const res = await fetch(endpoint, {
         method: 'DELETE',
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          ...(await cabecalhosAutorizacao())
         }
       });
       if (res.ok) {
@@ -401,8 +427,7 @@
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          ...(await cabecalhosAutorizacao()),
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
@@ -445,8 +470,7 @@
       const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.tableVendedores}?select=*&order=criado_em.asc`;
       const res = await fetch(endpoint, {
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          ...(await cabecalhosAutorizacao())
         }
       });
 
@@ -742,8 +766,7 @@
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          ...(await cabecalhosAutorizacao()),
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
@@ -814,8 +837,7 @@
       const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.tableAvatarProfiles}?select=*`;
       const res = await fetch(endpoint, {
         headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          ...(await cabecalhosAutorizacao())
         }
       });
       if (res && res.ok) {

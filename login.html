@@ -226,8 +226,8 @@
   </style>
 
   <!-- Scripts de Autenticação e Sincronização em Nuvem (Supabase) -->
-  <script src="js/crm-auth.js"></script>
-  <script src="js/crm-sync.js"></script>
+  <script src="js/crm-auth.js?v=20261208v1"></script>
+  <script src="js/crm-sync.js?v=20261208v1"></script>
   <script>
     if (window.IsapelAuth && window.IsapelAuth.estaAutenticado()) {
       window.location.replace('index.html');
@@ -334,7 +334,7 @@
 
       // Submissão do Formulário
       if (form) {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const usuario = inputUser ? inputUser.value.trim().toLowerCase() : '';
           const senha = inputPass ? inputPass.value : '';
@@ -353,19 +353,24 @@
             return;
           }
 
-          let resultado = window.IsapelAuth.login(usuario, senha);
-          if (!resultado.ok && typeof window.IsapelAuth.sincronizarVendedoresNuvem === 'function') {
-            window.IsapelAuth.sincronizarVendedoresNuvem().then(() => {
-              const retry = window.IsapelAuth.login(usuario, senha);
-              if (retry && retry.ok) {
-                window.location.replace('index.html');
-              } else {
-                exibirErro(retry);
-              }
-            }).catch(() => {
-              exibirErro(resultado);
-            });
-            return;
+          const btnEntrar = document.getElementById('btn-submit-login');
+          const textoOriginal = btnEntrar ? btnEntrar.innerHTML : '';
+          if (btnEntrar) {
+            btnEntrar.disabled = true;
+            btnEntrar.textContent = 'Entrando...';
+          }
+          if (alertBox) alertBox.style.display = 'none';
+
+          let resultado = null;
+          try {
+            resultado = await window.IsapelAuth.login(usuario, senha);
+          } catch (err) {
+            resultado = { ok: false, erro: 'Erro inesperado no login. Tente de novo.' };
+          }
+
+          if (btnEntrar && !(resultado && resultado.ok)) {
+            btnEntrar.disabled = false;
+            btnEntrar.innerHTML = textoOriginal;
           }
 
           if (resultado && resultado.ok) {
