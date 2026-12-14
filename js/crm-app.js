@@ -328,7 +328,7 @@
 
     // Sincronização em tempo real com Supabase (Nuvem)
     if (leadCriado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadCriado);
+      salvarLeadNuvemComArena(leadCriado);
     }
 
     // Limpa os campos e redefine o foco
@@ -616,7 +616,7 @@
 
     // Sincronizar com nuvem se disponível
     if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     playSound('drop');
@@ -893,6 +893,13 @@
   function moverLeadDeEstagio(leadId, novoEstagio) {
     if (!leadId || !novoEstagio) return;
 
+    // Card solto na mesma coluna: nada mudou, não salva nem pontua
+    const leadAntes = obterTodosOsLeads().find(l => l && l.id === leadId);
+    if (leadAntes && leadAntes.estagio === novoEstagio) {
+      renderizarKanban();
+      return;
+    }
+
     let leadAtualizado = null;
     if (window.IsapelCRM && typeof window.IsapelCRM.moverEstagioLead === 'function') {
       leadAtualizado = window.IsapelCRM.moverEstagioLead(leadId, novoEstagio);
@@ -920,10 +927,10 @@
         leadAtualizado = window.IsapelCRM.obterLeadPorId(leadId);
       }
       if (leadAtualizado) {
-        window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+        salvarLeadNuvemComArena(leadAtualizado);
       }
     } else if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     // Microinteração elástica de assentamento do card
@@ -1111,19 +1118,50 @@
   // ==========================================================================
   // 11. ARENA 3D - SINCRONIZAÇÃO E CONTROLES
   // ==========================================================================
+  // Leads alterados NESTA aba que ainda podem não ter chegado ao banco (id -> momento da alteração).
+  // Só eles podem sobrepor o placar do banco; a cópia antiga guardada no navegador nunca entra,
+  // senão cada computador mostraria uma pontuação diferente.
+  const alteracoesPendentesArena = new Map();
+  const PRAZO_ALTERACAO_PENDENTE_MS = 2 * 60 * 1000;
+
+  function salvarLeadNuvemComArena(lead) {
+    if (!lead || !window.IsapelSync || typeof window.IsapelSync.salvarLeadNuvem !== 'function') return;
+    const id = String(lead.id);
+    alteracoesPendentesArena.set(id, Date.now());
+    Promise.resolve(window.IsapelSync.salvarLeadNuvem(lead)).then(ok => {
+      if (ok && typeof window.IsapelSync.carregarLeadsArenaNuvem === 'function') {
+        // Banco confirmou: recarrega o placar oficial e deixa de usar a cópia local
+        window.IsapelSync.carregarLeadsArenaNuvem().then(leadsArena => {
+          if (Array.isArray(leadsArena) && leadsArena.length > 0) {
+            AppState.leadsArenaGlobal = leadsArena;
+          }
+          alteracoesPendentesArena.delete(id);
+          sincronizarArena3D();
+        });
+      }
+    }).catch(() => {});
+  }
+
   function obterLeadsConsolidadasArena() {
     const locais = obterTodosOsLeads();
     if (!Array.isArray(AppState.leadsArenaGlobal) || AppState.leadsArenaGlobal.length === 0) {
+      // Sem conexão com o banco: usa o que houver neste navegador
       return locais;
     }
     const mapa = new Map();
     AppState.leadsArenaGlobal.forEach(l => {
       if (l && l.id) mapa.set(String(l.id), l);
     });
-    // Sobrepõe alterações locais (ex: leads recém-movidos ou cadastrados pelo vendedor logado)
-    locais.forEach(l => {
-      if (l && l.id) mapa.set(String(l.id), l);
+
+    const agora = Date.now();
+    alteracoesPendentesArena.forEach((momento, id) => {
+      if (agora - momento > PRAZO_ALTERACAO_PENDENTE_MS) alteracoesPendentesArena.delete(id);
     });
+    if (alteracoesPendentesArena.size > 0) {
+      locais.forEach(l => {
+        if (l && l.id && alteracoesPendentesArena.has(String(l.id))) mapa.set(String(l.id), l);
+      });
+    }
     return Array.from(mapa.values());
   }
 
@@ -1173,7 +1211,8 @@
       const iniciais = iniciaisMap[p.vendedorId] || (p.vendedorId ? p.vendedorId.substring(0, 2).toUpperCase() : 'CO');
 
       if (elNome) elNome.textContent = nomeVendedor;
-      if (elVal) elVal.textContent = p.volumeTotalFaturado > 0 ? formatarMoeda(p.volumeTotalFaturado) : `${p.pontuacaoGeral || 0} XP`;
+      // O pódio é ordenado por XP, então mostra XP (o faturamento aparece na lista abaixo)
+      if (elVal) elVal.textContent = `${p.pontuacaoGeral || 0} XP`;
       if (elAv) elAv.textContent = iniciais;
     }
 
@@ -2620,7 +2659,7 @@
 
     // Sincronizar na Nuvem (Supabase)
     if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     playSound('lead-cadastrado');
@@ -2795,7 +2834,7 @@
 
     // Sincronizar atualização na Nuvem (Supabase)
     if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     showToast('Lead atualizado com sucesso na nuvem!', 'success');

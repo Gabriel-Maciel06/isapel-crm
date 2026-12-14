@@ -1851,6 +1851,12 @@
     const agora = new Date().toISOString();
     const lead = leads[index];
     const estagioAnterior = lead.estagio;
+
+    // Soltar o card na mesma coluna não é mudança: não grava histórico nem altera datas
+    if (estagioAnterior === novoEstagio && !notaDescricao) {
+      return lead;
+    }
+
     lead.estagio = novoEstagio;
     lead.dataUltimoContato = agora;
     lead.dataAtualizacao = agora;
@@ -2006,11 +2012,20 @@
    * Calcula as métricas e ranking de performance comercial da equipe
    * Sistema de pontos:
    *  +10 pts por cadastro
-   *  +15 pts por contato/anotação realizada
+   *  +15 pts por anotação real registrada pelo vendedor (histórico automático não conta)
    *  +25 pts por proposta enviada
    *  +40 pts por negociação/amostra entregue
    *  +100 pts por fechamento/ganho
    */
+  function contarAnotacoesReais(lead) {
+    if (!lead) return 0;
+    if (Array.isArray(lead.historico) && lead.historico.length > 0) {
+      return lead.historico.filter(h => h && h.tipo === 'anotacao').length;
+    }
+    // Lead antigo sem histórico: a observação preenchida vale como uma anotação
+    return (lead.observacoes && String(lead.observacoes).trim().length > 0) ? 1 : 0;
+  }
+
   function calcularMetricasArena(vendedorIdFiltro, leadsCustomizados) {
     carregarVendedoresDinamicos();
     const leads = Array.isArray(leadsCustomizados) ? leadsCustomizados : carregarLeadsArmazenados();
@@ -2048,12 +2063,10 @@
           volumeTotalFaturado += (Number(l.valorProposta) || 0);
         }
 
-        // Histórico de contatos e anotações reais
-        if (Array.isArray(l.historico) && l.historico.length > 0) {
-          totalContatos += l.historico.length;
-        } else if (l.observacoes && String(l.observacoes).trim().length > 0) {
-          totalContatos += 1;
-        }
+        // Contatos = só anotações reais feitas pelo vendedor.
+        // Entradas automáticas do histórico ("cadastro", "mudanca_estagio") não pontuam,
+        // senão arrastar card ou cadastrar lead renderia XP repetido.
+        totalContatos += contarAnotacoesReais(l);
       });
 
       const totalFechados = leadsPorEstagio.fechado;
@@ -2327,7 +2340,7 @@
     r.arenaCompeticaoRanking.forEach(rank => {
       md += `| **${rank.posicaoRanking}º** | ${rank.vendedor.nome} | **${rank.pontuacaoGeral}** | ${rank.totalCadastrados} | ${rank.totalContatos} | ${rank.leadsPorEstagio.proposta} | ${rank.leadsPorEstagio.negociacao} | ${rank.totalFechados} | ${rank.taxaConversao}% |\n`;
     });
-    md += `\n*Critérios de Pontuação da Arena: 10 pts cadastro | 15 pts contato | 25 pts proposta | 40 pts negociação/amostra | 100 pts fechamento.*\n\n`;
+    md += `\n*Critérios de Pontuação da Arena: 10 pts cadastro | 15 pts anotação | 25 pts proposta | 40 pts negociação/amostra | 100 pts fechamento.*\n\n`;
     md += `---\n\n`;
 
     // 3. PLANO DE AÇÕES TÁTICAS PARA O PRÓXIMO DIA
