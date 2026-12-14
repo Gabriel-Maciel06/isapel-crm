@@ -157,12 +157,10 @@ troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'curta', 'curta');
 assert.strictEqual(troca.ok, false, 'Senha com menos de 8 caracteres é recusada');
 troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'NovaSenha#2026', 'Diferente#2026');
 assert.strictEqual(troca.ok, false, 'Confirmação diferente é recusada');
-troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'SENHA-REMOVIDA', 'SENHA-REMOVIDA');
-assert.strictEqual(troca.ok, false, 'Nome + 123 não pode virar a senha definitiva');
+troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'maciel777', 'maciel777');
+assert.strictEqual(troca.ok, false, 'Nome + números curtos não pode virar a senha definitiva');
 troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'Maciel2026!', 'Maciel2026!');
 assert.strictEqual(troca.ok, false, 'Nome + números não pode virar a senha definitiva');
-troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'meuSENHA-REMOVIDA', 'meuSENHA-REMOVIDA');
-assert.strictEqual(troca.ok, false, 'Senha antiga vazada não pode ser usada');
 
 troca = await IsapelAuth.trocarSenha(SENHA_TESTE, 'Caderno-Azul-77', 'Caderno-Azul-77');
 assert.strictEqual(troca.ok, true, 'Troca válida deve funcionar');

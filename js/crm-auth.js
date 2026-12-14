@@ -370,13 +370,11 @@
   }
 
   /**
-   * Senhas que não podem ser usadas: provisórias (nome + 123) e as antigas do CRM,
-   * que ficaram no histórico público do GitHub.
+   * Senhas que não podem ser usadas: nome do usuário + números (como as provisórias).
    */
   function senhaProibida(login, senha) {
     const s = String(senha || '').toLowerCase();
     const l = String(login || '').toLowerCase();
-    if (s.includes('SENHA-REMOVIDA')) return true;
     return Boolean(l) && s.startsWith(l) && /^[0-9!]*$/.test(s.slice(l.length));
   }
 
