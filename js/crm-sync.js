@@ -240,8 +240,10 @@
         vendedorId: r.vendedor_id,
         estagio: r.estagio,
         valorProposta: Number(r.valor_proposta) || 0,
-        historico: new Array(Math.max(0, Number(r.qtd_historico) || 0)).fill({}),
-        observacoes: r.tem_observacao ? '•' : '',
+        // Só a quantidade importa para a Arena: cada anotação real vale como um contato
+        historico: new Array(Math.max(0, Number(r.qtd_anotacoes) || 0)).fill({ tipo: 'anotacao' }),
+        // Observação só vale como anotação em lead antigo sem histórico (mesma regra do cálculo local)
+        observacoes: (r.tem_observacao && !(Number(r.qtd_historico) > 0)) ? '•' : '',
         dataAtualizacao: r.data_atualizacao,
         somenteArena: true
       }));
