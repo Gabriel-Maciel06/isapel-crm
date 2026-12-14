@@ -1,3 +1,10 @@
 .DS_Store
 test-results/
 screenshots/
+
+# Backups e exportações do banco NUNCA entram no repositório (ele é público).
+# O backup oficial fica criptografado no Google Drive (ver vault).
+backups/
+data/*.json
+*.dump
+*.dump.enc
