@@ -72,5 +72,35 @@ test('mudança real de estágio continua registrada no histórico e conta o est�
   assert.strictEqual(r.pontuacaoGeral, 10 + 40);
 });
 
+test('cada passo da cadência (Ações do Dia) vale 15 pontos', () => {
+  const leads = [base('c', 'mikaela', 'novo', [
+    { tipo: 'cadastro' },
+    { tipo: 'cadencia_contato', cadenciaPasso: 1 },
+    { tipo: 'cadencia_contato', cadenciaPasso: 2 },
+    { tipo: 'anotacao', descricao: 'cliente pediu catálogo' }
+  ])];
+  const r = pontosDe(CRM.calcularMetricasArena('todos', leads), 'mikaela');
+  assert.strictEqual(r.totalContatos, 3);
+  assert.strictEqual(r.pontuacaoGeral, 10 + 45);
+});
+
+test('marcar o mesmo passo da cadência de novo não soma XP', () => {
+  const leads = [base('c', 'caio', 'novo', [
+    { tipo: 'cadastro' },
+    { tipo: 'cadencia_contato', cadenciaPasso: 1 },
+    { tipo: 'cadencia_contato', cadenciaPasso: 1 },
+    { tipo: 'cadencia_contato', cadenciaPasso: 1 }
+  ])];
+  assert.strictEqual(pontosDe(CRM.calcularMetricasArena('todos', leads), 'caio').pontuacaoGeral, 10 + 15);
+});
+
+test('passo da cadência registrado pelo backend fica gravado com o número do passo', () => {
+  CRM.definirLeads([base('c2', 'albert', 'novo', [{ tipo: 'cadastro' }], { telefone: '11988880000', nome: 'Teste Cadência' })], { forcarSubstituicao: true });
+  const lead = CRM.registrarContatoLead('c2', { tipo: 'cadencia_contato', canal: 'whatsapp', descricao: 'D0', cadenciaPasso: 1, cadenciaDia: 0, atualizarObservacoes: false });
+  assert.strictEqual(lead.historico[1].tipo, 'cadencia_contato');
+  assert.strictEqual(lead.historico[1].cadenciaPasso, 1);
+  assert.strictEqual(pontosDe(CRM.calcularMetricasArena('todos', [lead]), 'albert').pontuacaoGeral, 10 + 15);
+});
+
 console.log(`\n${ok}/${total} testes de pontuação passaram`);
 if (ok !== total) process.exit(1);

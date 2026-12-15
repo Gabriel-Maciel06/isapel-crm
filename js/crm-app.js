@@ -4161,6 +4161,15 @@
     const passo = CADENCIA_NOVO_PASSOS.find(s => s.passo === Number(passoNum));
     if (!passo || !window.IsapelCRM || typeof window.IsapelCRM.registrarContatoLead !== 'function') return;
 
+    // Evita registrar o mesmo passo duas vezes (clique duplo ou dois PCs)
+    const leadAtual = typeof window.IsapelCRM.obterLeadPorId === 'function'
+      ? window.IsapelCRM.obterLeadPorId(leadId)
+      : null;
+    if (leadAtual && obterPassosConcluidosLead(leadAtual).concluidos.has(passo.passo)) {
+      renderizarAcoesDia();
+      return;
+    }
+
     const sessao = (window.IsapelAuth && typeof window.IsapelAuth.obterSessao === 'function')
       ? window.IsapelAuth.obterSessao()
       : null;
@@ -4176,7 +4185,7 @@
     });
 
     if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     renderizarKanban();
@@ -4199,7 +4208,7 @@
     );
 
     if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
-      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+      salvarLeadNuvemComArena(leadAtualizado);
     }
 
     renderizarKanban();

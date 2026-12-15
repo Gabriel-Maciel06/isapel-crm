@@ -2031,7 +2031,15 @@
   function contarAnotacoesReais(lead) {
     if (!lead) return 0;
     if (Array.isArray(lead.historico) && lead.historico.length > 0) {
-      return lead.historico.filter(h => h && h.tipo === 'anotacao').length;
+      const anotacoes = lead.historico.filter(h => h && h.tipo === 'anotacao').length;
+      // Passo da cadência (Ações do Dia) vale como anotação, mas cada passo conta
+      // uma vez só por lead: marcar o mesmo passo de novo não soma XP.
+      const passosCadencia = new Set(
+        lead.historico
+          .filter(h => h && h.tipo === 'cadencia_contato' && h.cadenciaPasso !== undefined && h.cadenciaPasso !== null)
+          .map(h => Number(h.cadenciaPasso))
+      ).size;
+      return anotacoes + passosCadencia;
     }
     // Lead antigo sem histórico: a observação preenchida vale como uma anotação
     return (lead.observacoes && String(lead.observacoes).trim().length > 0) ? 1 : 0;
