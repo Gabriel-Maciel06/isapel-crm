@@ -304,6 +304,19 @@
       <button 
         role="tab" 
         aria-selected="false" 
+        aria-controls="tab-acoes-dia" 
+        tabindex="-1"
+        class="crm-header__tab-btn" 
+        data-tab="tab-acoes-dia" 
+        id="tab-nav-acoes-dia"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        <span>Ações do Dia</span>
+        <span class="crm-kanban-col__badge-count" id="header-acoes-dia-badge" style="background: #E3A52B; color: #003360; font-weight: 700;">0</span>
+      </button>
+      <button 
+        role="tab" 
+        aria-selected="false" 
         aria-controls="tab-arena" 
         tabindex="-1"
         class="crm-header__tab-btn" 
@@ -1471,6 +1484,69 @@
           </div>
         </div>
 
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ABA 2: AÇÕES DO DIA (RÉGUA DE CADÊNCIA PARA LEADS EM NOVO)
+         =================================================================== -->
+    <section class="tab-section" id="tab-acoes-dia" role="tabpanel" aria-labelledby="tab-nav-acoes-dia" hidden="until-found" tabindex="-1">
+      <div class="crm-acoes-container">
+        <div class="crm-acoes-header">
+          <div>
+            <h2 class="crm-acoes-header__title">Ações do Dia — Régua de 1º Contato</h2>
+            <p class="crm-acoes-header__subtitle">
+              Leads na etapa <strong>Novo</strong> que ainda não responderam, organizados pelo dia da régua de cadência (Dias 1, 2, 4, 6, 8, 10 e 12).
+            </p>
+          </div>
+          <div class="crm-acoes-header__controls">
+            <div class="crm-acoes-search-wrap">
+              <input
+                type="search"
+                id="acoes-dia-search"
+                class="crm-input crm-acoes-search-input"
+                placeholder="Buscar lead por nome, cidade ou DDD..."
+                aria-label="Buscar em Ações do Dia"
+              />
+            </div>
+            <select id="acoes-dia-status-filter" class="crm-select" aria-label="Filtrar status das ações">
+              <option value="pendentes">Pendentes Hoje + Atrasados</option>
+              <option value="atrasados">Somente Atrasados</option>
+              <option value="hoje">Somente Para Hoje</option>
+              <option value="encerramento">Prontos p/ Encerrar (Dia 12 feito)</option>
+              <option value="aguardando">Aguardando Próximo Dia</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- KPIs Resumo do Dia -->
+        <div class="crm-acoes-kpi-grid">
+          <div class="crm-acoes-kpi crm-acoes-kpi--pendentes">
+            <span class="crm-acoes-kpi__label">Pendentes Agora</span>
+            <strong class="crm-acoes-kpi__value" id="acoes-kpi-pendentes">0</strong>
+          </div>
+          <div class="crm-acoes-kpi crm-acoes-kpi--atrasados">
+            <span class="crm-acoes-kpi__label">Em Atraso</span>
+            <strong class="crm-acoes-kpi__value" id="acoes-kpi-atrasados">0</strong>
+          </div>
+          <div class="crm-acoes-kpi crm-acoes-kpi--hoje">
+            <span class="crm-acoes-kpi__label">No Prazo (Hoje)</span>
+            <strong class="crm-acoes-kpi__value" id="acoes-kpi-hoje">0</strong>
+          </div>
+          <div class="crm-acoes-kpi crm-acoes-kpi--encerrar">
+            <span class="crm-acoes-kpi__label">Prontos p/ Encerrar</span>
+            <strong class="crm-acoes-kpi__value" id="acoes-kpi-encerrar">0</strong>
+          </div>
+          <div class="crm-acoes-kpi crm-acoes-kpi--feitos">
+            <span class="crm-acoes-kpi__label">Feitos Hoje</span>
+            <strong class="crm-acoes-kpi__value" id="acoes-kpi-feitos-hoje">0</strong>
+          </div>
+        </div>
+
+        <!-- Lista de Cards de Ação -->
+        <div id="acoes-dia-list" class="crm-acoes-list">
+          <!-- Renderizado dinamicamente via JS -->
+        </div>
       </div>
     </section>
 

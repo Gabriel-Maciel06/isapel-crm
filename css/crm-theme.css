@@ -4350,3 +4350,360 @@ a:hover {
     min-width: 120px;
   }
 }
+
+/* ==========================================================================
+   ABA AÇÕES DO DIA (RÉGUA DE CADÊNCIA - ETAPA NOVO)
+   ========================================================================== */
+.crm-acoes-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.crm-acoes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.crm-acoes-header__title {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #003360;
+}
+
+.crm-acoes-header__subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.crm-acoes-header__controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.crm-acoes-search-input {
+  min-width: 240px;
+}
+
+.crm-acoes-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.crm-acoes-kpi {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-left: 4px solid #0284C7;
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.crm-acoes-kpi--pendentes { border-left-color: #0284C7; }
+.crm-acoes-kpi--atrasados { border-left-color: #DC2626; }
+.crm-acoes-kpi--hoje { border-left-color: #0D9488; }
+.crm-acoes-kpi--encerrar { border-left-color: #D97706; }
+.crm-acoes-kpi--feitos { border-left-color: #16A34A; }
+
+.crm-acoes-kpi__label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748B;
+}
+
+.crm-acoes-kpi__value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.crm-acoes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.crm-acao-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-left: 5px solid #0284C7;
+  border-radius: 12px;
+  padding: 16px 20px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.crm-acao-card:hover {
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.crm-acao-card--atrasado {
+  border-left-color: #DC2626;
+  background: linear-gradient(90deg, rgba(254, 242, 242, 0.55) 0%, #FFFFFF 18%);
+}
+
+.crm-acao-card--hoje {
+  border-left-color: #0D9488;
+}
+
+.crm-acao-card--encerrar {
+  border-left-color: #D97706;
+  background: linear-gradient(90deg, rgba(255, 251, 235, 0.65) 0%, #FFFFFF 18%);
+}
+
+.crm-acao-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-card__lead-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crm-acao-card__lead-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-card__lead-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.crm-acao-card__meta {
+  font-size: 0.82rem;
+  color: #64748B;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-card__badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.crm-acao-badge--passo {
+  background: #E0F2FE;
+  color: #0369A1;
+}
+
+.crm-acao-badge--atraso {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+.crm-acao-badge--hoje {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.crm-acao-badge--encerrar {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.crm-acao-badge--vendedor {
+  background: #F1F5F9;
+  color: #334155;
+}
+
+.crm-acao-card__body {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-acao-card__recomendacao-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #003360;
+}
+
+.crm-acao-card__recomendacao-desc {
+  font-size: 0.84rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.crm-acao-card__script {
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: #1E293B;
+  line-height: 1.45;
+}
+
+.crm-acao-card__steps-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-step-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  color: #64748B;
+  border: 1px solid #E2E8F0;
+}
+
+.crm-acao-step-pill.is-done {
+  background: #DCFCE7;
+  color: #15803D;
+  border-color: #86EFAC;
+}
+
+.crm-acao-step-pill.is-current {
+  background: #003360;
+  color: #FFFFFF;
+  border-color: #003360;
+}
+
+.crm-acao-card__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.crm-acao-card__actions-left,
+.crm-acao-card__actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crm-btn-acao-feito {
+  background: #16A34A;
+  color: #FFFFFF;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+.crm-btn-acao-feito:hover {
+  background: #15803D;
+}
+
+.crm-btn-acao-whats {
+  background: #0D9488;
+  color: #FFFFFF;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-btn-acao-whats:hover {
+  background: #0F766E;
+}
+
+.crm-btn-acao-sec {
+  background: #F1F5F9;
+  color: #1E293B;
+  border: 1px solid #CBD5E1;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-btn-acao-sec:hover {
+  background: #E2E8F0;
+}
+
+.crm-acoes-empty {
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 12px;
+  padding: 40px 24px;
+  text-align: center;
+  color: #475569;
+}
+
+@media (max-width: 900px) {
+  .crm-acoes-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .crm-acoes-container {
+    padding: 14px 12px 32px;
+  }
+  .crm-acoes-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .crm-acoes-search-input {
+    min-width: 100%;
+  }
+}

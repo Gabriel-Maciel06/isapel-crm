@@ -1937,7 +1937,18 @@
       autor: autor
     };
 
-    lead.observacoes = novoHistorico.descricao;
+    if (contatoData.cadenciaPasso !== undefined) {
+      novoHistorico.cadenciaPasso = Number(contatoData.cadenciaPasso);
+    }
+    if (contatoData.cadenciaDia !== undefined) {
+      novoHistorico.cadenciaDia = Number(contatoData.cadenciaDia);
+    }
+
+    if (contatoData.atualizarObservacoes !== false) {
+      lead.observacoes = novoHistorico.descricao;
+    }
+    lead.dataAtualizacao = agora;
+    lead._tsLocal = Date.now();
     lead.historico.push(novoHistorico);
     leads[index] = lead;
     salvarLeads(leads);

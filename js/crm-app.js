@@ -29,6 +29,8 @@
     tipoClienteFiltro: 'todos', // 'todos' | 'distribuidor' | 'licitacao' | 'consumidor_final' | 'outro'
     diasContatoFiltro: 'todos', // 'todos' | '0' | '1' | '0-2' | '3-6' | '7+' | 'exato'
     diasContatoExato: null,
+    acoesDiaFiltroStatus: 'pendentes', // 'pendentes' | 'atrasados' | 'hoje' | 'encerramento' | 'aguardando'
+    acoesDiaBusca: '',
     leadEmEdicaoId: null,
     leadEmNotasId: null,
     ultimoFechamentoGerado: null,
@@ -1029,7 +1031,9 @@
     });
 
     // Ações específicas ao abrir cada aba
-    if (tabId === 'tab-arena') {
+    if (tabId === 'tab-acoes-dia') {
+      renderizarAcoesDia();
+    } else if (tabId === 'tab-arena') {
       sincronizarArena3D();
       setTimeout(() => {
         window.dispatchEvent(new Event('resize'));
@@ -1112,6 +1116,12 @@
     const badgeTotal = document.getElementById('header-total-leads-badge');
     if (badgeTotal) {
       badgeTotal.textContent = todos.length;
+    }
+    if (typeof atualizarBadgeAcoesDia === 'function') {
+      atualizarBadgeAcoesDia();
+    }
+    if (AppState.abaAtiva === 'tab-acoes-dia' && typeof renderizarAcoesDia === 'function') {
+      renderizarAcoesDia();
     }
   }
 
@@ -3747,6 +3757,518 @@
   }
 
   // ==========================================================================
+  // 15.5. ABA AÇÕES DO DIA — RÉGUA DE CADÊNCIA AUTOMÁTICA (ETAPA NOVO)
+  // ==========================================================================
+  const CADENCIA_NOVO_PASSOS = [
+    {
+      passo: 1,
+      diaMarco: 0,
+      label: 'Dia 1',
+      titulo: '1º Contato — Abordagem Padrão',
+      acao: 'Apresentação rápida, confirmação do interesse e pergunta sobre quais itens e volumes a empresa costuma comprar.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}, tudo bem? Aqui é da Isapel Papéis! Vi seu contato por aqui e gostaria de entender quais itens (interfolha, rolão, bobina, guardanapo) você mais utiliza hoje para te enviar a melhor tabela direto de fábrica.`
+    },
+    {
+      passo: 2,
+      diaMarco: 2,
+      label: 'Dia 2',
+      titulo: '2º Contato — Oferta + Áudio',
+      acao: 'Enviar tabela/oferta enxuta do item principal + áudio curto (20–30s) humanizando o atendimento.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}, tudo certo? Gravei um áudio rápido e já deixei separada nossa oferta de entrada direto de fábrica para você dar uma olhada sem compromisso!`
+    },
+    {
+      passo: 3,
+      diaMarco: 4,
+      label: 'Dia 4',
+      titulo: '3º Contato — Gerar Valor + Condições',
+      acao: 'Destacar diferenciais além do preço: rendimento da folha, entrega ágil com estoque próprio e flexibilidade nas condições.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}! Passando para reforçar que aqui na Isapel trabalhamos com estoque próprio, entrega rápida e condições flexíveis de pagamento/frete para facilitar sua reposição. Quer simular um pedido para sua demanda?`
+    },
+    {
+      passo: 4,
+      diaMarco: 6,
+      label: 'Dia 6',
+      titulo: '4º Contato — Ligar (se não atender, Oferta)',
+      acao: 'Ligar para tentar contato ao vivo. Caso não atenda, enviar uma oferta especial no WhatsApp logo em seguida.',
+      canal: 'telefone',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}, tentei te ligar agora há pouco para agilizar sua cotação, mas deixei aqui uma condição especial caso queira testar nosso material nesta semana!`
+    },
+    {
+      passo: 5,
+      diaMarco: 8,
+      label: 'Dia 8',
+      titulo: '5º Contato — Convite para Amostra',
+      acao: 'Oferecer envio de amostra do material na próxima rota da região para o cliente avaliar a qualidade antes de fechar pedido.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}! Para você conhecer nosso padrão antes de fechar pedido, consigo separar uma amostra do material na próxima rota da sua região para você avaliar a qualidade. Faz sentido pra você?`
+    },
+    {
+      passo: 6,
+      diaMarco: 10,
+      label: 'Dia 10',
+      titulo: '6º Contato — Condição de Fechamento',
+      acao: 'Retomar com gancho de oportunidade/programação de entregas da semana para destravar o pedido inicial.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}, tudo bem? Estou fechando a programação de entregas desta semana aqui na fábrica e consigo segurar aquela condição diferenciada se fecharmos até sexta. Conseguiu avaliar?`
+    },
+    {
+      passo: 7,
+      diaMarco: 12,
+      label: 'Dia 12',
+      titulo: '7º Contato — Abordagem de Encerramento',
+      acao: 'Mensagem educada de fechamento de ciclo deixando a porta aberta. Após concluir, mova o lead para Cadência ou Perdido.',
+      canal: 'whatsapp',
+      gerarScript: (primeiroNome) =>
+        `Oi ${primeiroNome}, como não tive retorno nos últimos dias, imagino que o momento de compra tenha mudado ou já tenha fechado com outro fornecedor. Vou encerrar esse atendimento por aqui para não incomodar, mas se precisar de cotação futura é só me chamar!`
+    }
+  ];
+
+  function escaparHtmlAcoes(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function obterPassosConcluidosLead(lead) {
+    const concluidos = new Set();
+    const feitosHoje = [];
+    const hojeYmd = new Date().toISOString().slice(0, 10);
+    const historico = Array.isArray(lead && lead.historico) ? lead.historico : [];
+
+    historico.forEach(item => {
+      if (!item) return;
+      if (item.cadenciaPasso !== undefined && item.cadenciaPasso !== null) {
+        concluidos.add(Number(item.cadenciaPasso));
+        if (typeof item.data === 'string' && item.data.slice(0, 10) === hojeYmd) {
+          feitosHoje.push(Number(item.cadenciaPasso));
+        }
+      }
+    });
+
+    return { concluidos, feitosHoje };
+  }
+
+  function avaliarCadenciaLeadNovo(lead) {
+    if (!lead || lead.estagio !== 'novo') return null;
+
+    const infoContato = obterInfoContatoInicial(lead);
+    const dias = infoContato.dias !== null ? infoContato.dias : 0;
+    const { concluidos, feitosHoje } = obterPassosConcluidosLead(lead);
+
+    // Verifica se o 7º contato (Dia 12) já foi concluído
+    if (concluidos.has(7)) {
+      return {
+        lead,
+        dias,
+        infoContato,
+        status: 'encerramento',
+        passo: CADENCIA_NOVO_PASSOS[6],
+        emAtraso: false,
+        diasAtraso: 0,
+        concluidos,
+        feitosHoje
+      };
+    }
+
+    // Passos cujo dia já chegou e que ainda não foram concluídos
+    const pendentes = CADENCIA_NOVO_PASSOS.filter(
+      step => dias >= step.diaMarco && !concluidos.has(step.passo)
+    );
+
+    if (pendentes.length > 0) {
+      const passoAtual = pendentes[0];
+      const emAtraso = dias > passoAtual.diaMarco;
+      return {
+        lead,
+        dias,
+        infoContato,
+        status: emAtraso ? 'atrasado' : 'hoje',
+        passo: passoAtual,
+        emAtraso,
+        diasAtraso: Math.max(0, dias - passoAtual.diaMarco),
+        concluidos,
+        feitosHoje
+      };
+    }
+
+    // Todos os passos devidos até hoje já foram feitos: aguardando próximo marco
+    const proximoPasso = CADENCIA_NOVO_PASSOS.find(step => !concluidos.has(step.passo)) || null;
+    return {
+      lead,
+      dias,
+      infoContato,
+      status: 'aguardando',
+      passo: proximoPasso,
+      emAtraso: false,
+      diasAtraso: 0,
+      concluidos,
+      feitosHoje
+    };
+  }
+
+  function obterLeadsVisiveisParaAcoesDia() {
+    const todosLeads = obterTodosOsLeads();
+    const sessao = (window.IsapelAuth && typeof window.IsapelAuth.obterSessao === 'function')
+      ? window.IsapelAuth.obterSessao()
+      : null;
+
+    return todosLeads.filter(lead => {
+      if (!lead || lead.estagio !== 'novo') return false;
+      if (sessao && sessao.perfil === 'vendedor' && sessao.vendedorId) {
+        return lead.vendedorId === sessao.vendedorId;
+      }
+      if (AppState.vendedorAtivo !== 'todos') {
+        return lead.vendedorId === AppState.vendedorAtivo;
+      }
+      return true;
+    });
+  }
+
+  function atualizarBadgeAcoesDia() {
+    const badge = document.getElementById('header-acoes-dia-badge');
+    if (!badge) return;
+
+    const leadsNovo = obterLeadsVisiveisParaAcoesDia();
+    let pendentesCount = 0;
+
+    leadsNovo.forEach(lead => {
+      const av = avaliarCadenciaLeadNovo(lead);
+      if (av && (av.status === 'atrasado' || av.status === 'hoje' || av.status === 'encerramento')) {
+        pendentesCount += 1;
+      }
+    });
+
+    badge.textContent = pendentesCount;
+    badge.style.background = pendentesCount > 0 ? '#E3A52B' : 'rgba(255,255,255,0.2)';
+    badge.style.color = pendentesCount > 0 ? '#003360' : '#FFFFFF';
+  }
+
+  function obterNomeVendedorLabel(vendedorId) {
+    if (!vendedorId) return 'Comercial';
+    if (window.IsapelAuth && typeof window.IsapelAuth.obterVendedor === 'function') {
+      const v = window.IsapelAuth.obterVendedor(vendedorId);
+      if (v && v.nome) return v.nome;
+    }
+    return vendedorId.charAt(0).toUpperCase() + vendedorId.slice(1);
+  }
+
+  function renderizarAcoesDia() {
+    const container = document.getElementById('acoes-dia-list');
+    if (!container) return;
+
+    const leadsNovo = obterLeadsVisiveisParaAcoesDia();
+    const avaliacoes = leadsNovo.map(avaliarCadenciaLeadNovo).filter(Boolean);
+
+    // Contabiliza KPIs
+    let totalAtrasados = 0;
+    let totalHoje = 0;
+    let totalEncerrar = 0;
+    let totalFeitosHoje = 0;
+
+    avaliacoes.forEach(av => {
+      if (av.status === 'atrasado') totalAtrasados += 1;
+      else if (av.status === 'hoje') totalHoje += 1;
+      else if (av.status === 'encerramento') totalEncerrar += 1;
+      if (av.feitosHoje && av.feitosHoje.length > 0) totalFeitosHoje += av.feitosHoje.length;
+    });
+
+    const elPendentes = document.getElementById('acoes-kpi-pendentes');
+    const elAtrasados = document.getElementById('acoes-kpi-atrasados');
+    const elHoje = document.getElementById('acoes-kpi-hoje');
+    const elEncerrar = document.getElementById('acoes-kpi-encerrar');
+    const elFeitosHoje = document.getElementById('acoes-kpi-feitos-hoje');
+
+    if (elPendentes) elPendentes.textContent = totalAtrasados + totalHoje;
+    if (elAtrasados) elAtrasados.textContent = totalAtrasados;
+    if (elHoje) elHoje.textContent = totalHoje;
+    if (elEncerrar) elEncerrar.textContent = totalEncerrar;
+    if (elFeitosHoje) elFeitosHoje.textContent = totalFeitosHoje;
+
+    // Aplica filtro de status e busca
+    const filtroStatus = AppState.acoesDiaFiltroStatus || 'pendentes';
+    const termo = (AppState.acoesDiaBusca || '').trim().toLowerCase();
+
+    let filtrados = avaliacoes.filter(av => {
+      if (filtroStatus === 'pendentes') {
+        if (av.status !== 'atrasado' && av.status !== 'hoje' && av.status !== 'encerramento') return false;
+      } else if (filtroStatus === 'atrasados') {
+        if (av.status !== 'atrasado') return false;
+      } else if (filtroStatus === 'hoje') {
+        if (av.status !== 'hoje') return false;
+      } else if (filtroStatus === 'encerramento') {
+        if (av.status !== 'encerramento') return false;
+      } else if (filtroStatus === 'aguardando') {
+        if (av.status !== 'aguardando') return false;
+      }
+
+      if (termo) {
+        const l = av.lead;
+        const matchNome = (l.nome || '').toLowerCase().includes(termo);
+        const matchCidade = (l.cidade || '').toLowerCase().includes(termo);
+        const matchFone = (l.telefone || '').includes(termo);
+        const matchDdd = String(l.ddd || '').includes(termo);
+        return matchNome || matchCidade || matchFone || matchDdd;
+      }
+      return true;
+    });
+
+    // Ordenação: Atrasados (maior atraso primeiro) -> Hoje -> Encerramento -> Aguardando
+    const ordemPrioridade = { atrasado: 0, hoje: 1, encerramento: 2, aguardando: 3 };
+    filtrados.sort((a, b) => {
+      const pDiff = ordemPrioridade[a.status] - ordemPrioridade[b.status];
+      if (pDiff !== 0) return pDiff;
+      return b.diasAtraso - a.diasAtraso || b.dias - a.dias;
+    });
+
+    if (filtrados.length === 0) {
+      container.innerHTML = `
+        <div class="crm-acoes-empty">
+          <h3 style="margin: 0 0 8px; color: #003360;">Tudo em dia por aqui!</h3>
+          <p style="margin: 0; font-size: 0.9rem;">
+            Não há leads na etapa <strong>Novo</strong> correspondendo ao filtro selecionado.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtrados.map(av => {
+      const lead = av.lead;
+      const passo = av.passo;
+      const nomeCompleto = lead.nome || 'Cliente';
+      const primeiroNome = nomeCompleto.trim().split(/\s+/)[0] || 'Cliente';
+      const foneDigits = extrairApenasDigitos(lead.telefone || '');
+      const waDigits = foneDigits.startsWith('55') ? foneDigits : `55${foneDigits}`;
+      const scriptTexto = passo ? passo.gerarScript(primeiroNome) : '';
+      const waUrl = foneDigits.length >= 10
+        ? `https://wa.me/${waDigits}?text=${encodeURIComponent(scriptTexto)}`
+        : '#';
+
+      const cardClass = av.status === 'atrasado'
+        ? 'crm-acao-card crm-acao-card--atrasado'
+        : av.status === 'encerramento'
+          ? 'crm-acao-card crm-acao-card--encerrar'
+          : 'crm-acao-card crm-acao-card--hoje';
+
+      let badgeStatusHtml = '';
+      if (av.status === 'atrasado') {
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--atraso">Em atraso (${av.diasAtraso}d)</span>`;
+      } else if (av.status === 'hoje') {
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--hoje">Para hoje</span>`;
+      } else if (av.status === 'encerramento') {
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--encerrar">Ciclo 12d concluído — Mover etapa</span>`;
+      } else {
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--passo">Aguardando ${passo ? passo.label : ''}</span>`;
+      }
+
+      const trilhaHtml = CADENCIA_NOVO_PASSOS.map(s => {
+        const feito = av.concluidos.has(s.passo);
+        const atual = passo && passo.passo === s.passo && av.status !== 'encerramento';
+        const cls = feito ? 'is-done' : (atual ? 'is-current' : '');
+        return `<span class="crm-acao-step-pill ${cls}" title="${escaparHtmlAcoes(s.titulo)}">${s.label}${feito ? ' ✓' : ''}</span>`;
+      }).join('');
+
+      const botoesAcaoHtml = av.status === 'encerramento'
+        ? `
+          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-estagio="cadencia" style="background:#CCFBF1; color:#0F766E; border-color:#5EEAD4;">
+            Mover para Cadência
+          </button>
+          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-estagio="perdido" style="background:#FEE2E2; color:#B91C1C; border-color:#FCA5A5;">
+            Mover para Perdido
+          </button>
+        `
+        : av.status === 'aguardando'
+          ? `<span style="font-size:0.8rem; color:#64748B;">Próxima ação prevista no <strong>${passo ? passo.label : ''}</strong> (está no dia ${av.dias}).</span>`
+          : `
+            <button type="button" class="crm-btn-acao-feito js-acao-marcar-feito" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-passo="${passo.passo}">
+              ✓ Marcar ${passo.label} como feito
+            </button>
+            <button type="button" class="crm-btn-acao-sec js-acao-copiar-script" data-script="${escaparHtmlAcoes(scriptTexto)}">
+              Copiar sugestão
+            </button>
+            ${foneDigits.length >= 10
+              ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="crm-btn-acao-whats">WhatsApp</a>`
+              : ''}
+            ${passo.passo === 4 && foneDigits.length >= 10
+              ? `<a href="tel:${foneDigits}" class="crm-btn-acao-sec">Ligar</a>`
+              : ''}
+          `;
+
+      return `
+        <article class="${cardClass}" data-lead-id="${escaparHtmlAcoes(lead.id)}">
+          <div class="crm-acao-card__top">
+            <div class="crm-acao-card__lead-info">
+              <div class="crm-acao-card__lead-name-row">
+                <h3 class="crm-acao-card__lead-name">${escaparHtmlAcoes(nomeCompleto)}</h3>
+                <span class="crm-acao-badge crm-acao-badge--vendedor">${escaparHtmlAcoes(obterNomeVendedorLabel(lead.vendedorId))}</span>
+              </div>
+              <div class="crm-acao-card__meta">
+                <span>📞 ${escaparHtmlAcoes(lead.telefone || 'Sem telefone')}</span>
+                <span>📍 ${escaparHtmlAcoes(lead.cidade || 'Cidade não informada')}${lead.uf ? '/' + escaparHtmlAcoes(lead.uf) : ''}</span>
+                <span>⏱️ ${escaparHtmlAcoes(av.infoContato.textoDetalhado)} desde 1º contato</span>
+              </div>
+            </div>
+            <div class="crm-acao-card__badges">
+              ${passo ? `<span class="crm-acao-badge crm-acao-badge--passo">${escaparHtmlAcoes(passo.label)}</span>` : ''}
+              ${badgeStatusHtml}
+            </div>
+          </div>
+
+          <div class="crm-acao-card__steps-track" aria-label="Progresso na régua de 7 contatos">
+            ${trilhaHtml}
+          </div>
+
+          ${passo ? `
+            <div class="crm-acao-card__body">
+              <div class="crm-acao-card__recomendacao-title">${escaparHtmlAcoes(passo.titulo)}</div>
+              <div class="crm-acao-card__recomendacao-desc">${escaparHtmlAcoes(passo.acao)}</div>
+              ${av.status !== 'encerramento' && av.status !== 'aguardando' ? `
+                <div class="crm-acao-card__script">
+                  <strong>Sugestão de abordagem:</strong> "${escaparHtmlAcoes(scriptTexto)}"
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <div class="crm-acao-card__actions">
+            <div class="crm-acao-card__actions-left">
+              ${botoesAcaoHtml}
+            </div>
+            <div class="crm-acao-card__actions-right">
+              <button type="button" class="crm-btn-acao-sec js-acao-abrir-lead" data-lead-id="${escaparHtmlAcoes(lead.id)}">
+                Abrir Lead
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function concluirPassoCadencia(leadId, passoNum) {
+    const passo = CADENCIA_NOVO_PASSOS.find(s => s.passo === Number(passoNum));
+    if (!passo || !window.IsapelCRM || typeof window.IsapelCRM.registrarContatoLead !== 'function') return;
+
+    const sessao = (window.IsapelAuth && typeof window.IsapelAuth.obterSessao === 'function')
+      ? window.IsapelAuth.obterSessao()
+      : null;
+
+    const leadAtualizado = window.IsapelCRM.registrarContatoLead(leadId, {
+      tipo: 'cadencia_contato',
+      canal: passo.canal,
+      descricao: `[Régua ${passo.label}] ${passo.titulo} — Concluído`,
+      cadenciaPasso: passo.passo,
+      cadenciaDia: passo.diaMarco,
+      atualizarObservacoes: false,
+      autor: sessao && sessao.nome ? sessao.nome : undefined
+    });
+
+    if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
+      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+    }
+
+    renderizarKanban();
+    renderizarAcoesDia();
+    showToast(`${passo.label} marcado como feito!`, 'success', 2500);
+  }
+
+  function moverLeadEncerramentoCadencia(leadId, novoEstagio) {
+    if (!window.IsapelCRM || typeof window.IsapelCRM.moverEstagioLead !== 'function') return;
+
+    const sessao = (window.IsapelAuth && typeof window.IsapelAuth.obterSessao === 'function')
+      ? window.IsapelAuth.obterSessao()
+      : null;
+
+    const leadAtualizado = window.IsapelCRM.moverEstagioLead(
+      leadId,
+      novoEstagio,
+      'Encerramento da régua de 12 dias (Ações do Dia)',
+      sessao && sessao.nome ? sessao.nome : undefined
+    );
+
+    if (leadAtualizado && window.IsapelSync && typeof window.IsapelSync.salvarLeadNuvem === 'function') {
+      window.IsapelSync.salvarLeadNuvem(leadAtualizado);
+    }
+
+    renderizarKanban();
+    renderizarAcoesDia();
+    showToast(`Lead movido para ${novoEstagio === 'cadencia' ? 'Cadência' : 'Perdido'}.`, 'info', 2500);
+  }
+
+  function inicializarAcoesDia() {
+    const searchInput = document.getElementById('acoes-dia-search');
+    const statusSelect = document.getElementById('acoes-dia-status-filter');
+    const listEl = document.getElementById('acoes-dia-list');
+
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        AppState.acoesDiaBusca = e.target.value || '';
+        renderizarAcoesDia();
+      });
+    }
+
+    if (statusSelect) {
+      statusSelect.addEventListener('change', (e) => {
+        AppState.acoesDiaFiltroStatus = e.target.value || 'pendentes';
+        renderizarAcoesDia();
+      });
+    }
+
+    if (listEl) {
+      listEl.addEventListener('click', (e) => {
+        const btnFeito = e.target.closest('.js-acao-marcar-feito');
+        if (btnFeito) {
+          const leadId = btnFeito.getAttribute('data-lead-id');
+          const passo = btnFeito.getAttribute('data-passo');
+          concluirPassoCadencia(leadId, passo);
+          return;
+        }
+
+        const btnMover = e.target.closest('.js-acao-mover-etapa');
+        if (btnMover) {
+          const leadId = btnMover.getAttribute('data-lead-id');
+          const estagio = btnMover.getAttribute('data-estagio');
+          moverLeadEncerramentoCadencia(leadId, estagio);
+          return;
+        }
+
+        const btnCopiar = e.target.closest('.js-acao-copiar-script');
+        if (btnCopiar) {
+          const texto = btnCopiar.getAttribute('data-script') || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(texto).then(() => {
+              showToast('Sugestão copiada! Cole no WhatsApp.', 'success', 2000);
+            });
+          } else {
+            showToast('Não foi possível copiar automaticamente.', 'warning', 2000);
+          }
+          return;
+        }
+
+        const btnAbrir = e.target.closest('.js-acao-abrir-lead');
+        if (btnAbrir) {
+          const leadId = btnAbrir.getAttribute('data-lead-id');
+          if (typeof abrirModalEditarLead === 'function') {
+            abrirModalEditarLead(leadId);
+          }
+        }
+      });
+    }
+  }
+
+  // ==========================================================================
   // 16. INICIALIZAÇÃO GERAL DO APLICATIVO
   // ==========================================================================
   function initApp() {
@@ -3788,6 +4310,7 @@
     inicializarModalEditar();
     inicializarModalAvatar();
     inicializarBusca();
+    inicializarAcoesDia();
 
     // Suporte universal à tecla Escape para fechar modais
     document.addEventListener('keydown', (e) => {
