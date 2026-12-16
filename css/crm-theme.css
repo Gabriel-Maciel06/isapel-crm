@@ -4707,3 +4707,16 @@ a:hover {
     min-width: 100%;
   }
 }
+
+/* Ações do Dia: funil inteiro */
+.crm-acao-card--feito {
+  border-left-color: #16A34A;
+  opacity: 0.85;
+}
+.crm-acao-badge--feito { background: #DCFCE7; color: #15803D; }
+.crm-acao-badge--etapa { background: #EEF2FF; color: #3730A3; }
+.crm-acao-badge--etapa-novo { background: #E0F2FE; color: #0369A1; }
+.crm-acao-badge--etapa-qualificacao { background: #EDE9FE; color: #6D28D9; }
+.crm-acao-badge--etapa-proposta { background: #FEF3C7; color: #B45309; }
+.crm-acao-badge--etapa-negociacao { background: #FFE4E6; color: #BE123C; }
+.crm-acao-badge--etapa-fechado { background: #DCFCE7; color: #15803D; }

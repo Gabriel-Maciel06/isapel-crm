@@ -31,6 +31,7 @@
     diasContatoExato: null,
     acoesDiaFiltroStatus: 'pendentes', // 'pendentes' | 'atrasados' | 'hoje' | 'encerramento' | 'aguardando'
     acoesDiaBusca: '',
+    acoesDiaFiltroEtapa: 'todas', // 'todas' | 'novo' | 'qualificacao' | 'proposta' | 'negociacao' | 'fechado'
     leadEmEdicaoId: null,
     leadEmNotasId: null,
     ultimoFechamentoGerado: null,
@@ -2676,6 +2677,8 @@
     showToast('Anotação registrada com sucesso no histórico!', 'success');
     fecharModalNotas();
     renderizarKanban();
+    if (typeof atualizarBadgeAcoesDia === 'function') atualizarBadgeAcoesDia();
+    if (AppState.abaAtiva === 'tab-acoes-dia' && typeof renderizarAcoesDia === 'function') renderizarAcoesDia();
   }
 
   function inicializarModalNotas() {
@@ -3841,17 +3844,139 @@
       .replace(/'/g, '&#39;');
   }
 
+  // Etapas do funil (fora a régua do Novo): de quantos em quantos dias o
+  // vendedor deve voltar a falar com o lead e o que sugerir em cada contato.
+  // A sugestão avança conforme os contatos feitos desde que o lead entrou na etapa.
+  const ETAPAS_FUNIL_ACOES = {
+    qualificacao: {
+      nome: 'Qualificação',
+      intervaloDias: 2,
+      sugestoes: [
+        {
+          titulo: 'Levantar consumo',
+          acao: 'Descobrir quais itens a empresa usa, o volume mensal e de quanto em quanto tempo compra.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, tudo bem? Para montar a melhor condição pra vocês: quais itens vocês mais usam hoje (interfolha, rolão, bobina, guardanapo) e mais ou menos quantos fardos por mês?`
+        },
+        {
+          titulo: 'Decisor e fornecedor atual',
+          acao: 'Confirmar quem aprova a compra e com quem compram hoje (preço e prazo atuais).',
+          canal: 'telefone',
+          gerarScript: (n) => `Oi ${n}! Só pra eu alinhar a proposta certinho: quem aprova as compras aí e com qual fornecedor vocês trabalham hoje? Assim consigo te mostrar onde a gente ganha.`
+        },
+        {
+          titulo: 'Oferecer amostra e montar proposta',
+          acao: 'Com o consumo em mãos, oferecer amostra e avisar que a proposta sai hoje.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, com o que você me passou já consigo montar sua proposta direto de fábrica. Quer que eu mande junto uma amostra na próxima rota da sua região?`
+        }
+      ]
+    },
+    proposta: {
+      nome: 'Proposta',
+      intervaloDias: 2,
+      sugestoes: [
+        {
+          titulo: 'Confirmar recebimento da proposta',
+          acao: 'Ver se a proposta chegou, se ficou clara e tirar dúvidas de preço, prazo e frete.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, tudo certo? Conseguiu dar uma olhada na proposta que te enviei? Se tiver qualquer dúvida de preço, prazo ou frete, me fala que eu ajusto.`
+        },
+        {
+          titulo: 'Ligar e reforçar valor',
+          acao: 'Ligar para entender a objeção e reforçar rendimento, estoque próprio e entrega rápida.',
+          canal: 'telefone',
+          gerarScript: (n) => `Oi ${n}, tentei te ligar pra falar da proposta. Lembrando que trabalhamos com estoque próprio e entrega rápida, então você não fica sem material. Posso te ligar mais tarde?`
+        },
+        {
+          titulo: 'Condição para fechar',
+          acao: 'Dar um motivo para decidir agora: programação de entrega da semana ou condição com prazo.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}! Estou fechando a programação de entregas da semana e consigo manter a condição da proposta se fecharmos até sexta. Posso reservar pra você?`
+        }
+      ]
+    },
+    negociacao: {
+      nome: 'Negociação',
+      intervaloDias: 1,
+      sugestoes: [
+        {
+          titulo: 'Alinhar o que falta',
+          acao: 'Perguntar o que falta para fechar: preço, prazo de pagamento, frete ou quantidade mínima.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, o que falta pra gente fechar esse primeiro pedido? Se for preço, prazo ou frete, me fala que eu vejo o que consigo aqui com a fábrica.`
+        },
+        {
+          titulo: 'Ligar para destravar',
+          acao: 'Ligação curta para resolver a última objeção e já combinar a data de entrega.',
+          canal: 'telefone',
+          gerarScript: (n) => `Oi ${n}, te liguei pra gente resolver o último detalhe e já deixar a entrega programada. Qual o melhor horário pra eu te ligar?`
+        },
+        {
+          titulo: 'Propor pedido teste',
+          acao: 'Se ainda travar, propor um pedido menor de teste para o cliente conhecer o material.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, que tal começarmos com um pedido menor de teste? Assim você conhece nosso material e a entrega, sem compromisso de volume.`
+        }
+      ]
+    },
+    fechado: {
+      nome: 'Fechado',
+      intervaloDias: 20,
+      sugestoes: [
+        {
+          titulo: 'Pós-venda e recompra',
+          acao: 'Ver se a entrega chegou certa, se o material agradou e se já é hora de repor o estoque.',
+          canal: 'whatsapp',
+          gerarScript: (n) => `Oi ${n}, tudo bem? Passando pra saber se o material chegou certinho e se está atendendo bem. Já quer que eu programe a próxima reposição?`
+        }
+      ]
+    }
+  };
+
+  // Etapas que NÃO entram em Ações do Dia
+  const ETAPAS_FORA_ACOES = ['perdido', 'cadencia'];
+
+  // Registros do histórico que contam como contato feito com o lead
+  const TIPOS_CONTATO_ACOES = ['anotacao', 'cadencia_contato', 'contato', 'proposta', 'amostra', 'negociacao', 'fechamento'];
+
+  function ymdLocalAcoes(valor) {
+    const dt = valor instanceof Date ? valor : new Date(valor);
+    if (isNaN(dt.getTime())) return '';
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function diasEntreAcoes(dataInicio, dataFim) {
+    const a = new Date(dataInicio);
+    const b = dataFim ? new Date(dataFim) : new Date();
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return 0;
+    const d0 = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    const d1 = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.max(0, Math.round((d1.getTime() - d0.getTime()) / 86400000));
+  }
+
+  function obterContatosLeadAcoes(lead) {
+    const historico = Array.isArray(lead && lead.historico) ? lead.historico : [];
+    return historico.filter(h => h && TIPOS_CONTATO_ACOES.includes(h.tipo) && h.data);
+  }
+
+  // Um contato registrado hoje (régua, anotação etc.) tira o lead dos pendentes até amanhã
+  function contatosFeitosHojeLead(lead) {
+    const hoje = ymdLocalAcoes(new Date());
+    return obterContatosLeadAcoes(lead).filter(h => ymdLocalAcoes(h.data) === hoje);
+  }
+
   function obterPassosConcluidosLead(lead) {
     const concluidos = new Set();
     const feitosHoje = [];
-    const hojeYmd = new Date().toISOString().slice(0, 10);
+    const hojeYmd = ymdLocalAcoes(new Date());
     const historico = Array.isArray(lead && lead.historico) ? lead.historico : [];
 
     historico.forEach(item => {
       if (!item) return;
       if (item.cadenciaPasso !== undefined && item.cadenciaPasso !== null) {
         concluidos.add(Number(item.cadenciaPasso));
-        if (typeof item.data === 'string' && item.data.slice(0, 10) === hojeYmd) {
+        if (item.data && ymdLocalAcoes(item.data) === hojeYmd) {
           feitosHoje.push(Number(item.cadenciaPasso));
         }
       }
@@ -3866,20 +3991,19 @@
     const infoContato = obterInfoContatoInicial(lead);
     const dias = infoContato.dias !== null ? infoContato.dias : 0;
     const { concluidos, feitosHoje } = obterPassosConcluidosLead(lead);
+    const contatosHoje = contatosFeitosHojeLead(lead);
+    const base = { lead, tipo: 'novo', dias, infoContato, concluidos, feitosHoje, contatosHoje: contatosHoje.length, emAtraso: false, diasAtraso: 0 };
 
     // Verifica se o 7º contato (Dia 12) já foi concluído
     if (concluidos.has(7)) {
-      return {
-        lead,
-        dias,
-        infoContato,
-        status: 'encerramento',
-        passo: CADENCIA_NOVO_PASSOS[6],
-        emAtraso: false,
-        diasAtraso: 0,
-        concluidos,
-        feitosHoje
-      };
+      return { ...base, status: 'encerramento', passo: CADENCIA_NOVO_PASSOS[6] };
+    }
+
+    const proximoPasso = CADENCIA_NOVO_PASSOS.find(step => !concluidos.has(step.passo)) || null;
+
+    // Já falou com o lead hoje: sai dos pendentes e o próximo passo fica para amanhã
+    if (contatosHoje.length > 0) {
+      return { ...base, status: 'feito_hoje', passo: proximoPasso };
     }
 
     // Passos cujo dia já chegou e que ainda não foram concluídos
@@ -3891,31 +4015,69 @@
       const passoAtual = pendentes[0];
       const emAtraso = dias > passoAtual.diaMarco;
       return {
-        lead,
-        dias,
-        infoContato,
+        ...base,
         status: emAtraso ? 'atrasado' : 'hoje',
         passo: passoAtual,
         emAtraso,
-        diasAtraso: Math.max(0, dias - passoAtual.diaMarco),
-        concluidos,
-        feitosHoje
+        diasAtraso: Math.max(0, dias - passoAtual.diaMarco)
       };
     }
 
     // Todos os passos devidos até hoje já foram feitos: aguardando próximo marco
-    const proximoPasso = CADENCIA_NOVO_PASSOS.find(step => !concluidos.has(step.passo)) || null;
+    return { ...base, status: 'aguardando', passo: proximoPasso };
+  }
+
+  function avaliarLeadFunil(lead) {
+    const etapa = lead && ETAPAS_FUNIL_ACOES[lead.estagio];
+    if (!etapa) return null;
+
+    const historico = Array.isArray(lead.historico) ? lead.historico : [];
+    const entradas = historico.filter(h => h && h.tipo === 'mudanca_estagio' && h.estagioPara === lead.estagio && h.data);
+    const dataEntrada = entradas.length
+      ? entradas[entradas.length - 1].data
+      : (lead.dataCadastro || lead.data_cadastro || lead.dataCriacao || new Date().toISOString());
+
+    const contatos = obterContatosLeadAcoes(lead);
+    const contatosNaEtapa = contatos.filter(h => new Date(h.data) >= new Date(dataEntrada));
+    const ultimaData = contatosNaEtapa.length
+      ? contatosNaEtapa.reduce((max, h) => (new Date(h.data) > new Date(max) ? h.data : max), contatosNaEtapa[0].data)
+      : dataEntrada;
+
+    const diasNaEtapa = diasEntreAcoes(dataEntrada);
+    const diasSemContato = diasEntreAcoes(ultimaData);
+    const contatosHoje = contatosFeitosHojeLead(lead).length;
+    const idx = Math.min(contatosNaEtapa.length, etapa.sugestoes.length - 1);
+    const sugestao = etapa.sugestoes[idx];
+
+    let status;
+    if (contatosHoje > 0) status = 'feito_hoje';
+    else if (diasSemContato > etapa.intervaloDias) status = 'atrasado';
+    else if (diasSemContato === etapa.intervaloDias) status = 'hoje';
+    else status = 'aguardando';
+
     return {
       lead,
-      dias,
-      infoContato,
-      status: 'aguardando',
-      passo: proximoPasso,
-      emAtraso: false,
-      diasAtraso: 0,
-      concluidos,
-      feitosHoje
+      tipo: 'funil',
+      etapa,
+      status,
+      passo: sugestao,
+      dias: diasNaEtapa,
+      diasNaEtapa,
+      diasSemContato,
+      contatosNaEtapa: contatosNaEtapa.length,
+      contatosHoje,
+      emAtraso: status === 'atrasado',
+      diasAtraso: status === 'atrasado' ? diasSemContato - etapa.intervaloDias : 0,
+      faltamDias: Math.max(0, etapa.intervaloDias - diasSemContato),
+      concluidos: new Set(),
+      feitosHoje: []
     };
+  }
+
+  function avaliarLeadAcoes(lead) {
+    if (!lead) return null;
+    if (lead.estagio === 'novo') return avaliarCadenciaLeadNovo(lead);
+    return avaliarLeadFunil(lead);
   }
 
   function obterLeadsVisiveisParaAcoesDia() {
@@ -3925,7 +4087,8 @@
       : null;
 
     return todosLeads.filter(lead => {
-      if (!lead || lead.estagio !== 'novo') return false;
+      if (!lead || !lead.estagio || ETAPAS_FORA_ACOES.includes(lead.estagio)) return false;
+      if (lead.estagio !== 'novo' && !ETAPAS_FUNIL_ACOES[lead.estagio]) return false;
       if (sessao && sessao.perfil === 'vendedor' && sessao.vendedorId) {
         return lead.vendedorId === sessao.vendedorId;
       }
@@ -3940,11 +4103,9 @@
     const badge = document.getElementById('header-acoes-dia-badge');
     if (!badge) return;
 
-    const leadsNovo = obterLeadsVisiveisParaAcoesDia();
     let pendentesCount = 0;
-
-    leadsNovo.forEach(lead => {
-      const av = avaliarCadenciaLeadNovo(lead);
+    obterLeadsVisiveisParaAcoesDia().forEach(lead => {
+      const av = avaliarLeadAcoes(lead);
       if (av && (av.status === 'atrasado' || av.status === 'hoje' || av.status === 'encerramento')) {
         pendentesCount += 1;
       }
@@ -3964,12 +4125,13 @@
     return vendedorId.charAt(0).toUpperCase() + vendedorId.slice(1);
   }
 
+  const NOMES_ETAPA_ACOES = { novo: 'Novo', qualificacao: 'Qualificação', proposta: 'Proposta', negociacao: 'Negociação', fechado: 'Fechado' };
+
   function renderizarAcoesDia() {
     const container = document.getElementById('acoes-dia-list');
     if (!container) return;
 
-    const leadsNovo = obterLeadsVisiveisParaAcoesDia();
-    const avaliacoes = leadsNovo.map(avaliarCadenciaLeadNovo).filter(Boolean);
+    const avaliacoes = obterLeadsVisiveisParaAcoesDia().map(avaliarLeadAcoes).filter(Boolean);
 
     // Contabiliza KPIs
     let totalAtrasados = 0;
@@ -3981,7 +4143,7 @@
       if (av.status === 'atrasado') totalAtrasados += 1;
       else if (av.status === 'hoje') totalHoje += 1;
       else if (av.status === 'encerramento') totalEncerrar += 1;
-      if (av.feitosHoje && av.feitosHoje.length > 0) totalFeitosHoje += av.feitosHoje.length;
+      if (av.contatosHoje > 0) totalFeitosHoje += 1;
     });
 
     const elPendentes = document.getElementById('acoes-kpi-pendentes');
@@ -3996,22 +4158,19 @@
     if (elEncerrar) elEncerrar.textContent = totalEncerrar;
     if (elFeitosHoje) elFeitosHoje.textContent = totalFeitosHoje;
 
-    // Aplica filtro de status e busca
+    // Aplica filtros de status, etapa e busca
     const filtroStatus = AppState.acoesDiaFiltroStatus || 'pendentes';
+    const filtroEtapa = AppState.acoesDiaFiltroEtapa || 'todas';
     const termo = (AppState.acoesDiaBusca || '').trim().toLowerCase();
 
     let filtrados = avaliacoes.filter(av => {
       if (filtroStatus === 'pendentes') {
         if (av.status !== 'atrasado' && av.status !== 'hoje' && av.status !== 'encerramento') return false;
-      } else if (filtroStatus === 'atrasados') {
-        if (av.status !== 'atrasado') return false;
-      } else if (filtroStatus === 'hoje') {
-        if (av.status !== 'hoje') return false;
-      } else if (filtroStatus === 'encerramento') {
-        if (av.status !== 'encerramento') return false;
-      } else if (filtroStatus === 'aguardando') {
-        if (av.status !== 'aguardando') return false;
+      } else if (filtroStatus !== 'todos' && av.status !== ({ atrasados: 'atrasado' }[filtroStatus] || filtroStatus)) {
+        return false;
       }
+
+      if (filtroEtapa !== 'todas' && av.lead.estagio !== filtroEtapa) return false;
 
       if (termo) {
         const l = av.lead;
@@ -4024,11 +4183,14 @@
       return true;
     });
 
-    // Ordenação: Atrasados (maior atraso primeiro) -> Hoje -> Encerramento -> Aguardando
-    const ordemPrioridade = { atrasado: 0, hoje: 1, encerramento: 2, aguardando: 3 };
+    // Ordenação: Atrasados (maior atraso primeiro) -> Hoje -> Encerramento -> Aguardando -> Feitos hoje
+    const ordemPrioridade = { atrasado: 0, hoje: 1, encerramento: 2, aguardando: 3, feito_hoje: 4 };
+    const ordemEtapa = { negociacao: 0, proposta: 1, qualificacao: 2, novo: 3, fechado: 4 };
     filtrados.sort((a, b) => {
       const pDiff = ordemPrioridade[a.status] - ordemPrioridade[b.status];
       if (pDiff !== 0) return pDiff;
+      const eDiff = (ordemEtapa[a.lead.estagio] ?? 9) - (ordemEtapa[b.lead.estagio] ?? 9);
+      if (eDiff !== 0) return eDiff;
       return b.diasAtraso - a.diasAtraso || b.dias - a.dias;
     });
 
@@ -4037,7 +4199,7 @@
         <div class="crm-acoes-empty">
           <h3 style="margin: 0 0 8px; color: #003360;">Tudo em dia por aqui!</h3>
           <p style="margin: 0; font-size: 0.9rem;">
-            Não há leads na etapa <strong>Novo</strong> correspondendo ao filtro selecionado.
+            Nenhum lead do funil corresponde ao filtro selecionado.
           </p>
         </div>
       `;
@@ -4047,6 +4209,7 @@
     container.innerHTML = filtrados.map(av => {
       const lead = av.lead;
       const passo = av.passo;
+      const ehNovo = av.tipo === 'novo';
       const nomeCompleto = lead.nome || 'Cliente';
       const primeiroNome = nomeCompleto.trim().split(/\s+/)[0] || 'Cliente';
       const foneDigits = extrairApenasDigitos(lead.telefone || '');
@@ -4055,12 +4218,15 @@
       const waUrl = foneDigits.length >= 10
         ? `https://wa.me/${waDigits}?text=${encodeURIComponent(scriptTexto)}`
         : '#';
+      const idEsc = escaparHtmlAcoes(lead.id);
 
       const cardClass = av.status === 'atrasado'
         ? 'crm-acao-card crm-acao-card--atrasado'
         : av.status === 'encerramento'
           ? 'crm-acao-card crm-acao-card--encerrar'
-          : 'crm-acao-card crm-acao-card--hoje';
+          : av.status === 'feito_hoje'
+            ? 'crm-acao-card crm-acao-card--feito'
+            : 'crm-acao-card crm-acao-card--hoje';
 
       let badgeStatusHtml = '';
       if (av.status === 'atrasado') {
@@ -4069,45 +4235,76 @@
         badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--hoje">Para hoje</span>`;
       } else if (av.status === 'encerramento') {
         badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--encerrar">Ciclo 12d concluído — Mover etapa</span>`;
+      } else if (av.status === 'feito_hoje') {
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--feito">✓ Contato feito hoje</span>`;
       } else {
-        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--passo">Aguardando ${passo ? passo.label : ''}</span>`;
+        badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--passo">${ehNovo ? `Aguardando ${passo ? passo.label : ''}` : `Próximo contato em ${av.faltamDias}d`}</span>`;
       }
 
-      const trilhaHtml = CADENCIA_NOVO_PASSOS.map(s => {
-        const feito = av.concluidos.has(s.passo);
-        const atual = passo && passo.passo === s.passo && av.status !== 'encerramento';
-        const cls = feito ? 'is-done' : (atual ? 'is-current' : '');
-        return `<span class="crm-acao-step-pill ${cls}" title="${escaparHtmlAcoes(s.titulo)}">${s.label}${feito ? ' ✓' : ''}</span>`;
-      }).join('');
+      const etapaBadge = `<span class="crm-acao-badge crm-acao-badge--etapa crm-acao-badge--etapa-${escaparHtmlAcoes(lead.estagio)}">${escaparHtmlAcoes(NOMES_ETAPA_ACOES[lead.estagio] || lead.estagio)}</span>`;
 
-      const botoesAcaoHtml = av.status === 'encerramento'
-        ? `
-          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-estagio="cadencia" style="background:#CCFBF1; color:#0F766E; border-color:#5EEAD4;">
-            Mover para Cadência
-          </button>
-          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-estagio="perdido" style="background:#FEE2E2; color:#B91C1C; border-color:#FCA5A5;">
-            Mover para Perdido
-          </button>
-        `
-        : av.status === 'aguardando'
-          ? `<span style="font-size:0.8rem; color:#64748B;">Próxima ação prevista no <strong>${passo ? passo.label : ''}</strong> (está no dia ${av.dias}).</span>`
-          : `
-            <button type="button" class="crm-btn-acao-feito js-acao-marcar-feito" data-lead-id="${escaparHtmlAcoes(lead.id)}" data-passo="${passo.passo}">
-              ✓ Marcar ${passo.label} como feito
-            </button>
+      const trilhaHtml = ehNovo
+        ? `<div class="crm-acao-card__steps-track" aria-label="Progresso na régua de 7 contatos">${CADENCIA_NOVO_PASSOS.map(s => {
+            const feito = av.concluidos.has(s.passo);
+            const atual = passo && passo.passo === s.passo && av.status !== 'encerramento';
+            const cls = feito ? 'is-done' : (atual ? 'is-current' : '');
+            return `<span class="crm-acao-step-pill ${cls}" title="${escaparHtmlAcoes(s.titulo)}">${s.label}${feito ? ' ✓' : ''}</span>`;
+          }).join('')}</div>`
+        : `<div class="crm-acao-card__steps-track">
+            <span class="crm-acao-step-pill">${av.diasNaEtapa === 0 ? 'Entrou na etapa hoje' : `${av.diasNaEtapa}d na etapa`}</span>
+            <span class="crm-acao-step-pill">${av.contatosNaEtapa} contato${av.contatosNaEtapa === 1 ? '' : 's'} na etapa</span>
+            <span class="crm-acao-step-pill">Voltar a falar a cada ${av.etapa.intervaloDias}d</span>
+          </div>`;
+
+      const botoesContatoHtml = `
             <button type="button" class="crm-btn-acao-sec js-acao-copiar-script" data-script="${escaparHtmlAcoes(scriptTexto)}">
               Copiar sugestão
             </button>
             ${foneDigits.length >= 10
               ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="crm-btn-acao-whats">WhatsApp</a>`
               : ''}
-            ${passo.passo === 4 && foneDigits.length >= 10
+            ${passo && passo.canal === 'telefone' && foneDigits.length >= 10
               ? `<a href="tel:${foneDigits}" class="crm-btn-acao-sec">Ligar</a>`
-              : ''}
-          `;
+              : ''}`;
+
+      let botoesAcaoHtml;
+      if (av.status === 'encerramento') {
+        botoesAcaoHtml = `
+          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${idEsc}" data-estagio="cadencia" style="background:#CCFBF1; color:#0F766E; border-color:#5EEAD4;">
+            Mover para Cadência
+          </button>
+          <button type="button" class="crm-btn-acao-sec js-acao-mover-etapa" data-lead-id="${idEsc}" data-estagio="perdido" style="background:#FEE2E2; color:#B91C1C; border-color:#FCA5A5;">
+            Mover para Perdido
+          </button>
+        `;
+      } else if (av.status === 'feito_hoje') {
+        botoesAcaoHtml = `<span style="font-size:0.8rem; color:#15803D;">Já falou com este lead hoje. ${ehNovo
+          ? (passo ? `Próximo passo (${escaparHtmlAcoes(passo.label)}) a partir de amanhã.` : '')
+          : `Próximo contato em ${av.etapa.intervaloDias} dia${av.etapa.intervaloDias === 1 ? '' : 's'}.`}</span>`;
+      } else if (av.status === 'aguardando') {
+        botoesAcaoHtml = ehNovo
+          ? `<span style="font-size:0.8rem; color:#64748B;">Próxima ação prevista no <strong>${passo ? passo.label : ''}</strong> (está no dia ${av.dias}).</span>`
+          : `<span style="font-size:0.8rem; color:#64748B;">Último contato há ${av.diasSemContato} dia${av.diasSemContato === 1 ? '' : 's'}. Próximo em ${av.faltamDias} dia${av.faltamDias === 1 ? '' : 's'}.</span>${botoesContatoHtml}`;
+      } else if (ehNovo) {
+        botoesAcaoHtml = `
+            <button type="button" class="crm-btn-acao-feito js-acao-marcar-feito" data-lead-id="${idEsc}" data-passo="${passo.passo}">
+              ✓ Marcar ${passo.label} como feito
+            </button>${botoesContatoHtml}`;
+      } else {
+        botoesAcaoHtml = `
+            <button type="button" class="crm-btn-acao-feito js-acao-registrar-contato" data-lead-id="${idEsc}" data-sugestao="${escaparHtmlAcoes(passo ? passo.titulo : '')}">
+              ✓ Registrar contato
+            </button>${botoesContatoHtml}`;
+      }
+
+      const metaTempo = ehNovo
+        ? `⏱️ ${escaparHtmlAcoes(av.infoContato.textoDetalhado)} desde 1º contato`
+        : `⏱️ Último contato há ${av.diasSemContato} dia${av.diasSemContato === 1 ? '' : 's'}`;
+
+      const mostrarScript = av.status !== 'encerramento' && av.status !== 'feito_hoje' && (av.status !== 'aguardando' || !ehNovo);
 
       return `
-        <article class="${cardClass}" data-lead-id="${escaparHtmlAcoes(lead.id)}">
+        <article class="${cardClass}" data-lead-id="${idEsc}">
           <div class="crm-acao-card__top">
             <div class="crm-acao-card__lead-info">
               <div class="crm-acao-card__lead-name-row">
@@ -4117,24 +4314,23 @@
               <div class="crm-acao-card__meta">
                 <span>📞 ${escaparHtmlAcoes(lead.telefone || 'Sem telefone')}</span>
                 <span>📍 ${escaparHtmlAcoes(lead.cidade || 'Cidade não informada')}${lead.uf ? '/' + escaparHtmlAcoes(lead.uf) : ''}</span>
-                <span>⏱️ ${escaparHtmlAcoes(av.infoContato.textoDetalhado)} desde 1º contato</span>
+                <span>${metaTempo}</span>
               </div>
             </div>
             <div class="crm-acao-card__badges">
-              ${passo ? `<span class="crm-acao-badge crm-acao-badge--passo">${escaparHtmlAcoes(passo.label)}</span>` : ''}
+              ${etapaBadge}
+              ${ehNovo && passo ? `<span class="crm-acao-badge crm-acao-badge--passo">${escaparHtmlAcoes(passo.label)}</span>` : ''}
               ${badgeStatusHtml}
             </div>
           </div>
 
-          <div class="crm-acao-card__steps-track" aria-label="Progresso na régua de 7 contatos">
-            ${trilhaHtml}
-          </div>
+          ${trilhaHtml}
 
           ${passo ? `
             <div class="crm-acao-card__body">
               <div class="crm-acao-card__recomendacao-title">${escaparHtmlAcoes(passo.titulo)}</div>
               <div class="crm-acao-card__recomendacao-desc">${escaparHtmlAcoes(passo.acao)}</div>
-              ${av.status !== 'encerramento' && av.status !== 'aguardando' ? `
+              ${mostrarScript ? `
                 <div class="crm-acao-card__script">
                   <strong>Sugestão de abordagem:</strong> "${escaparHtmlAcoes(scriptTexto)}"
                 </div>
@@ -4147,7 +4343,7 @@
               ${botoesAcaoHtml}
             </div>
             <div class="crm-acao-card__actions-right">
-              <button type="button" class="crm-btn-acao-sec js-acao-abrir-lead" data-lead-id="${escaparHtmlAcoes(lead.id)}">
+              <button type="button" class="crm-btn-acao-sec js-acao-abrir-lead" data-lead-id="${idEsc}">
                 Abrir Lead
               </button>
             </div>
@@ -4235,6 +4431,14 @@
       });
     }
 
+    const etapaSelect = document.getElementById('acoes-dia-etapa-filter');
+    if (etapaSelect) {
+      etapaSelect.addEventListener('change', (e) => {
+        AppState.acoesDiaFiltroEtapa = e.target.value || 'todas';
+        renderizarAcoesDia();
+      });
+    }
+
     if (listEl) {
       listEl.addEventListener('click', (e) => {
         const btnFeito = e.target.closest('.js-acao-marcar-feito');
@@ -4242,6 +4446,21 @@
           const leadId = btnFeito.getAttribute('data-lead-id');
           const passo = btnFeito.getAttribute('data-passo');
           concluirPassoCadencia(leadId, passo);
+          return;
+        }
+
+        const btnRegistrar = e.target.closest('.js-acao-registrar-contato');
+        if (btnRegistrar) {
+          const leadId = btnRegistrar.getAttribute('data-lead-id');
+          const sugestao = btnRegistrar.getAttribute('data-sugestao') || '';
+          if (typeof abrirModalNotas === 'function') {
+            abrirModalNotas(leadId);
+            const inputNota = document.getElementById('input-nova-nota');
+            if (inputNota && !inputNota.value.trim()) {
+              inputNota.value = sugestao ? `[${sugestao}] ` : '';
+              inputNota.focus();
+            }
+          }
           return;
         }
 
