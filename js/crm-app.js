@@ -3992,7 +3992,8 @@
     const dias = infoContato.dias !== null ? infoContato.dias : 0;
     const { concluidos, feitosHoje } = obterPassosConcluidosLead(lead);
     const contatosHoje = contatosFeitosHojeLead(lead);
-    const base = { lead, tipo: 'novo', dias, infoContato, concluidos, feitosHoje, contatosHoje: contatosHoje.length, emAtraso: false, diasAtraso: 0 };
+    const semContato = obterContatosLeadAcoes(lead).length === 0;
+    const base = { lead, tipo: 'novo', dias, infoContato, concluidos, feitosHoje, contatosHoje: contatosHoje.length, semContato, emAtraso: false, diasAtraso: 0 };
 
     // Verifica se o 7º contato (Dia 12) já foi concluído
     if (concluidos.has(7)) {
@@ -4183,12 +4184,24 @@
       return true;
     });
 
-    // Ordenação: Atrasados (maior atraso primeiro) -> Hoje -> Encerramento -> Aguardando -> Feitos hoje
-    const ordemPrioridade = { atrasado: 0, hoje: 1, encerramento: 2, aguardando: 3, feito_hoje: 4 };
-    const ordemEtapa = { negociacao: 0, proposta: 1, qualificacao: 2, novo: 3, fechado: 4 };
+    // Ordenação dos pendentes:
+    // 1º leads do Novo que ainda não tiveram nenhum contato (mais antigos primeiro);
+    // 2º demais leads do Novo pelo passo da régua (Dia 2 antes do Dia 4...), mais antigos primeiro;
+    // 3º etapas do funil (Negociação, Proposta, Qualificação, Fechado) pelo atraso.
+    // Depois: Prontos p/ encerrar -> Aguardando -> Feitos hoje.
+    const ordemPrioridade = { atrasado: 0, hoje: 0, encerramento: 1, aguardando: 2, feito_hoje: 3 };
+    const ordemEtapa = { negociacao: 0, proposta: 1, qualificacao: 2, fechado: 3 };
+    const grupoPendente = (av) => (av.tipo === 'novo' ? (av.semContato ? 0 : 1) : 2);
     filtrados.sort((a, b) => {
       const pDiff = ordemPrioridade[a.status] - ordemPrioridade[b.status];
       if (pDiff !== 0) return pDiff;
+      const gDiff = grupoPendente(a) - grupoPendente(b);
+      if (gDiff !== 0) return gDiff;
+      if (a.tipo === 'novo') {
+        const passoDiff = ((a.passo && a.passo.passo) || 99) - ((b.passo && b.passo.passo) || 99);
+        if (passoDiff !== 0) return passoDiff;
+        return b.dias - a.dias;
+      }
       const eDiff = (ordemEtapa[a.lead.estagio] ?? 9) - (ordemEtapa[b.lead.estagio] ?? 9);
       if (eDiff !== 0) return eDiff;
       return b.diasAtraso - a.diasAtraso || b.dias - a.dias;
@@ -4241,6 +4254,9 @@
         badgeStatusHtml = `<span class="crm-acao-badge crm-acao-badge--passo">${ehNovo ? `Aguardando ${passo ? passo.label : ''}` : `Próximo contato em ${av.faltamDias}d`}</span>`;
       }
 
+      const semContatoBadge = av.semContato && av.status !== 'feito_hoje'
+        ? `<span class="crm-acao-badge crm-acao-badge--atraso">Sem nenhum contato</span>`
+        : '';
       const etapaBadge = `<span class="crm-acao-badge crm-acao-badge--etapa crm-acao-badge--etapa-${escaparHtmlAcoes(lead.estagio)}">${escaparHtmlAcoes(NOMES_ETAPA_ACOES[lead.estagio] || lead.estagio)}</span>`;
 
       const trilhaHtml = ehNovo
@@ -4319,6 +4335,7 @@
             </div>
             <div class="crm-acao-card__badges">
               ${etapaBadge}
+              ${semContatoBadge}
               ${ehNovo && passo ? `<span class="crm-acao-badge crm-acao-badge--passo">${escaparHtmlAcoes(passo.label)}</span>` : ''}
               ${badgeStatusHtml}
             </div>
